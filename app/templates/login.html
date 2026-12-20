@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · Oxidized 设备管理</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;background:#eef2f7;color:#1f2937;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.box{width:100%;max-width:400px;background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.08);padding:36px}
+.logo{text-align:center;margin-bottom:26px}
+.mark{width:52px;height:52px;background:#1565c0;border-radius:14px;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:600}
+h1{font-size:20px;text-align:center;margin:0 0 6px;color:#1f2937}
+.sub{text-align:center;color:#6b7280;font-size:13px;margin-bottom:26px}
+label{display:block;font-size:13px;color:#374151;margin-bottom:6px;font-weight:500}
+input{width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:8px;padding:11px 12px;font-size:14px;font-family:inherit;margin-bottom:16px;background:#fff;color:#1f2937}
+input:focus{outline:none;border-color:#1565c0;box-shadow:0 0 0 3px rgba(21,101,192,.12)}
+button{width:100%;background:#1565c0;color:#fff;border:0;border-radius:8px;padding:12px;font-size:15px;cursor:pointer;font-family:inherit;font-weight:500}
+button:hover{background:#0d4ea0}
+button:disabled{opacity:.6;cursor:not-allowed}
+.err{color:#c62828;font-size:13px;min-height:18px;margin:2px 0 10px;text-align:center}
+.foot{text-align:center;color:#9ca3af;font-size:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="mark">O</div>
+  <h1>Oxidized 管理页面</h1>
+  <div class="sub">网络设备配置备份 · 请登录</div>
+  <form id="f" onsubmit="doLogin(event)">
+    <label for="u">用户名</label>
+    <input id="u" type="text" autocomplete="username" placeholder="请输入用户名" autofocus>
+    <label for="p">密码</label>
+    <input id="p" type="password" autocomplete="current-password" placeholder="请输入密码">
+    <div class="err" id="err"></div>
+    <button type="submit" id="btn">登 录</button>
+  </form>
+  <div class="foot">账号由管理员分配 · 忘记密码请联系管理员</div>
+</div>
+<script>
+async function doLogin(e){
+  e.preventDefault();
+  const btn=document.getElementById('btn'),err=document.getElementById('err');
+  btn.disabled=true;err.textContent='';
+  try{
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:document.getElementById('u').value.trim(),password:document.getElementById('p').value})});
+    const d=await r.json();
+    if(d.ok){location.href='/';}
+    else{err.textContent=d.error||'登录失败';btn.disabled=false;}
+  }catch(ex){err.textContent='网络异常，请重试';btn.disabled=false;}
+}
+document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin(e)});
+</script>
+</body>
+</html>

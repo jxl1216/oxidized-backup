@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oxidized 设备管理</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+    --line:#e5e7eb; --brand:#1565c0; --brand-soft:#e8f1fb;
+    --ok:#15803d; --ok-soft:#e8f5e9; --bad:#c62828; --bad-soft:#fdecea;
+    --warn:#b45309; --warn-soft:#fff4e5; --code:#1e293b; --code-bg:#f8fafc;
+    --add-bg:#e6f4ea; --add-ink:#137333; --del-bg:#fce8e6; --del-ink:#c5221f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6}
+  .app{display:flex;min-height:100vh}
+  aside{width:198px;flex:none;background:#fff;border-right:1px solid var(--line);padding:20px 0;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .brand{padding:0 16px 18px}
+  .nav-group-title{padding:9px 16px}
+  .nav-item{padding:9px 16px 9px 28px}
+  tr.row-focus>td{background:var(--brand-soft)!important}
+  .brand{padding:0 20px 18px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .brand b{display:block;font-size:16px;color:var(--brand)}
+  .brand span{font-size:12px;color:var(--muted)}
+  .nav-item{display:flex;align-items:center;gap:10px;padding:11px 20px;color:var(--muted);cursor:pointer;border-left:3px solid transparent;user-select:none}
+  .nav-item:hover{background:var(--brand-soft);color:var(--brand)}
+  .nav-item.on{background:var(--brand-soft);color:var(--brand);border-left-color:var(--brand);font-weight:600}
+  .nav-dot{width:8px;height:8px;border-radius:50%;background:var(--line);flex:none}
+  .nav-item.on .nav-dot{background:var(--brand)}
+  main{flex:1;min-width:0}
+  .topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .topbar h1{margin:0;font-size:18px}
+  .status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .live{display:inline-flex;align-items:center;gap:6px;background:var(--ok-soft);color:var(--ok);padding:4px 10px;border-radius:20px;font-weight:600}
+  .live i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:block}
+  .wrap{padding:24px 28px;max-width:1240px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .card .k{font-size:12px;color:var(--muted)}
+  .card .v{font-size:26px;font-weight:700;margin-top:4px}
+  .card.ok .v{color:var(--ok)} .card.bad .v{color:var(--bad)} .card.warn .v{color:var(--warn)}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px;margin-bottom:18px}
+  .panel h2{margin:0 0 4px;font-size:16px}
+  .panel .sub{color:var(--muted);font-size:12px;margin-bottom:16px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+  input,select,textarea{border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;font-family:inherit;background:#fff;color:var(--ink)}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--brand-soft);border-color:var(--brand)}
+  input[type=text]{min-width:180px}
+  textarea{width:100%;min-height:150px;font-family:Consolas,monospace;font-size:12px;resize:vertical}
+  button{border:0;border-radius:6px;padding:9px 16px;background:var(--brand);color:#fff;cursor:pointer;font-size:14px;font-family:inherit}
+  button:hover{background:#0d4ea0}
+  button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  button.ghost:hover{background:var(--brand-soft)}
+  button.danger{background:var(--bad)}
+  button.sm{padding:5px 10px;font-size:12px}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .search{flex:1;min-width:200px}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .t-ok{background:var(--ok-soft);color:var(--ok)} .t-bad{background:var(--bad-soft);color:var(--bad)}
+  .t-warn{background:var(--warn-soft);color:var(--warn)} .t-gray{background:#f1f3f5;color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;background:#fafbfc}
+  tr:hover td{background:#fafbfc}
+  .mono{font-family:Consolas,monospace}
+  .pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:14px;color:var(--muted);font-size:12px}
+  .note{background:var(--brand-soft);border-left:3px solid var(--brand);padding:12px 14px;border-radius:0 6px 6px 0;font-size:13px;margin:14px 0}
+  .note b{color:var(--brand)}
+  .cmd{display:block;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-family:Consolas,monospace;font-size:12px;color:var(--code);margin-top:8px;white-space:pre-wrap;word-break:break-all}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .field input,.field select{width:100%}
+  .diff{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:68vh;font-family:Consolas,monospace;font-size:12px;background:#fff}
+  .diff-head{display:flex;justify-content:space-between;background:#f1f3f5;padding:8px 12px;color:var(--muted);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+  .diff-hunk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#eef2f8;color:#5b6b82;padding:6px 12px;font-size:11px;border-bottom:1px solid var(--line);border-top:1px solid var(--line);position:sticky;top:33px;z-index:1}
+  .diff-hunk .hk-range{font-family:Consolas,monospace;color:#8493a8}
+  .diff-hunk .hk-sec{background:#dbe6f6;color:#27487a;padding:2px 10px;border-radius:20px;font-weight:600;font-size:12px;min-width:0;white-space:normal;word-break:break-word}
+  .diff-hunk .hk-sec.hk-none{background:#eaeef3;color:#8a95a5;font-weight:400}
+  .modes{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:0 0 14px}
+  .modes button{border:0;background:#fff;padding:7px 18px;font-size:13px;cursor:pointer;color:var(--muted)}
+  .modes button.on{background:var(--brand);color:#fff}
+  .hint{font-size:12px;color:var(--muted);margin:4px 0 10px}
+  .diff-line{display:flex;border-bottom:1px solid #f3f4f6;white-space:pre-wrap;word-break:break-all}
+  .diff-line:last-child{border-bottom:0}
+  .diff-line .ln{width:40px;flex:none;text-align:right;padding:2px 6px;color:#9ca3af;background:#fafbfc;user-select:none}
+  .diff-line .ln.n{border-left:1px solid #eef1f5;color:#b3bac4}
+  .diff-line.add .ln.n{color:#2f7d4f;font-weight:600}
+  .diff-line.del .ln.o{color:#b4483f;font-weight:600}
+  .diff-line .tx{flex:1;padding:2px 10px}
+  .diff-line.ctx .tx{color:#374151}
+  .diff-line.add .tx{background:var(--add-bg);color:var(--add-ink)}
+  .diff-line.del .tx{background:var(--del-bg);color:var(--del-ink)}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin:10px 0}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:12px;height:12px;border-radius:2px;display:inline-block}
+  .files{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .file{background:#f8fafc;border:1px solid var(--line);border-radius:6px;padding:7px 11px;font-family:Consolas,monospace;font-size:12px}
+  .file.cur{border-color:var(--brand);background:var(--brand-soft);color:var(--brand);font-weight:600}
+  #toast{position:fixed;right:24px;bottom:24px;background:#111827;color:#fff;padding:12px 18px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);opacity:0;transform:translateY(12px);transition:.25s;pointer-events:none;z-index:9;font-size:13px;max-width:420px}
+  #toast.show{opacity:1;transform:translateY(0)}
+  .pill{display:inline-block;background:#f1f3f5;border-radius:4px;padding:1px 7px;font-size:11px;color:var(--muted);margin-left:6px}
+  .err{color:var(--bad);font-size:12px;margin-top:6px}
+  .userbox{display:flex;align-items:center;gap:10px;font-size:13px;color:#374151}
+  .avatar{width:30px;height:30px;border-radius:50%;background:var(--brand);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+  .role{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600}
+  .role-admin{background:#fef3c7;color:#92400e}
+  .role-user{background:#e0e7ff;color:#3730a3}
+  .pwd-editor>td{background:#f8fafc;padding:0}
+  .pwd-box{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 16px;border-left:3px solid var(--brand)}
+  .pwd-box b{font-size:13px;margin-right:4px}
+  .pwd-box input{width:190px;padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;font-size:13px}
+  .gnode{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid #eef1f5;background:#fbfcfe}
+  .gnode:first-child{border-top-left-radius:10px;border-top-right-radius:10px}
+  .gnode b{font-size:13.5px}
+  .gnode:hover{background:#f5f8fd}
+  .gnode-un{background:#f7f7f8;border-top:1px dashed var(--line)}
+  .gtog{cursor:pointer;color:var(--muted);width:14px;display:inline-block;user-select:none;text-align:center}
+  .gcount{font-size:12px;color:var(--muted)}
+  .gnote{font-size:12px;color:var(--muted);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gops{margin-left:auto;display:inline-flex;gap:6px;flex:none}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .kv:last-child{border-bottom:0}
+  .kv span{color:var(--muted);flex:none}
+  .kv b{font-weight:600;text-align:right;word-break:break-all}
+  .card .kv{margin-top:6px}
+  .gdev{padding:6px 12px 10px 12px;background:#fff;border-bottom:1px solid #eef1f5}
+  .gdev table{width:100%;border-collapse:collapse;margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .gdev th,.gdev td{padding:6px 10px;border-bottom:1px solid #f1f3f5;font-size:12.5px}
+  .gdev tbody tr:last-child td{border-bottom:0}
+  .modal-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:20}
+  .modal-card{background:#fff;border-radius:12px;padding:24px 26px;width:400px;max-width:92vw;box-shadow:0 12px 40px rgba(0,0,0,.2)}
+  .modal-card h2{font-size:18px;margin:0 0 8px}
+  .modal-card .sub{font-size:12px;color:var(--muted);margin-bottom:18px;line-height:1.5}
+  .modal-card input,.modal-card select{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d1d5db;border-radius:6px;font-size:13px}
+  .modal-card button{margin-right:8px}
+  /* ===== 统一资产选择器（应对大量资产） ===== */
+  .pk-card{background:#fff;border-radius:12px;width:920px;max-width:94vw;height:640px;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.2);overflow:hidden}
+  .pk-head{display:flex;align-items:flex-start;gap:12px;padding:16px 20px 13px;border-bottom:1px solid var(--line);flex:none}
+  .pk-head h2{font-size:17px;margin:0 0 3px}
+  .pk-head .sub{font-size:12px;color:var(--muted);margin:0}
+  .pk-head button{margin-left:auto;flex:none}
+  .pk-main{display:flex;flex:1;min-height:0}
+  .pk-left{width:236px;flex:none;border-right:1px solid var(--line);overflow:auto;padding:10px 8px}
+  .pk-g{display:flex;align-items:center;gap:6px;padding:6px 9px;border-radius:6px;font-size:12.5px;cursor:pointer;user-select:none}
+  .pk-g:hover{background:var(--brand-soft)} .pk-g.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .pk-g .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-g .tc{color:var(--muted);font-size:11px;flex:none}
+  .pk-right{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px 16px}
+  .pk-search{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid #d1d5db;border-radius:7px;font-size:13px;margin-bottom:10px;flex:none}
+  .pk-list{flex:1;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .pk-list table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .pk-list th{position:sticky;top:0;background:#f8fafc;text-align:left;padding:8px 10px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);z-index:1}
+  .pk-list td{padding:7px 10px;border-bottom:1px solid #f1f3f5}
+  .pk-list tbody tr{cursor:pointer} .pk-list tbody tr:hover{background:#f1f5f9}
+  .pk-list tbody tr.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .pk-list tbody tr.hi{background:#eaf3ff}
+  .pk-pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding-top:10px;font-size:12px;color:var(--muted);flex:none}
+  .pk-empty{padding:34px 16px;text-align:center;color:var(--muted);font-size:13px}
+  .pk-trigger{display:flex;align-items:center;gap:10px;border:1px solid #d1d5db;border-radius:7px;padding:7px 10px;background:#fff;cursor:pointer;min-height:42px;width:100%;box-sizing:border-box}
+  .pk-trigger:hover{border-color:var(--brand);background:#f8fbff}
+  .pk-txt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.4}
+  .pk-txt b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-txt span{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-btn{flex:none;font-size:12px;color:var(--brand);border:1px solid var(--brand);border-radius:6px;padding:4px 9px;white-space:nowrap}
+  @media(max-width:900px){.pk-card{width:96vw;height:88vh}.pk-left{display:none}}
+  .nav-hide{display:none!important}
+  .sec-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+  .sec-tabs button{background:#fff;color:var(--muted);border:1px solid var(--line);border-radius:20px;padding:6px 15px;font-size:13px}
+  .sec-tabs button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .cfg-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 20px}
+  .cfg-grid .field{margin-bottom:2px}
+  .switch{display:inline-flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+  .risk-high{background:var(--bad-soft);color:var(--bad)} .risk-medium{background:var(--warn-soft);color:var(--warn)}
+  .risk-low{background:var(--ok-soft);color:var(--ok)} .risk-none{background:#f1f3f5;color:var(--muted)}
+  .finding{border-left:3px solid var(--line);padding:8px 12px;margin-bottom:8px;background:#fafbfc;border-radius:0 6px 6px 0}
+  .finding.high{border-left-color:var(--bad)} .finding.medium{border-left-color:var(--warn)}
+  .finding b{font-size:13px} .finding p{margin:3px 0;font-size:12px;color:var(--muted)}
+  .nav-group{margin:2px 0}
+  .nav-group-title{display:flex;align-items:center;gap:8px;padding:9px 20px;color:#94a3b8;font-size:11px;font-weight:700;letter-spacing:.08em;cursor:pointer;user-select:none;text-transform:uppercase}
+  .nav-group-title:hover{color:var(--brand)}
+  .nav-group-title .caret{display:inline-block;width:12px;font-size:12px;transition:.2s;color:var(--muted)}
+  .nav-group:not(.open) .caret{transform:rotate(-90deg)}
+  .nav-group:not(.open) .nav-group-items{display:none}
+  .nav-item{padding:9px 20px 9px 32px;font-size:13.5px}
+  .nav-item .nav-dot{width:6px;height:6px}
+  .nav-item .nv-badge{margin-left:auto;font-size:10px;background:#eef2f7;color:#64748b;padding:1px 6px;border-radius:10px}
+  .imp-table td{padding:5px 6px;vertical-align:middle}
+  .imp-table input,.imp-table select{width:100%;min-width:0;padding:5px 6px;font-size:12px;border-radius:4px}
+  .imp-table input[type=checkbox]{width:auto;min-width:auto}
+  .imp-ok{color:var(--ok);font-weight:600} .imp-warn{color:var(--warn);font-weight:600} .imp-fail{color:var(--bad);font-weight:600}
+  .imp-check{font-size:11px;color:var(--muted);line-height:1.7}
+  .imp-check b{color:var(--ink)}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:14px}
+  .bar select,.bar input{padding:5px 8px;font-size:12px}
+  .bar .sp{flex:1}
+  .bar b{color:var(--brand);font-size:13px}
+  .drop{border:2px dashed #cbd5e1;border-radius:10px;padding:26px;text-align:center;color:var(--muted);background:#fafbfc;font-size:13px}
+  .drop.hover{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+  .rpt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+  .rpt-kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .rpt-kpi .k{font-size:12px;color:var(--muted)} .rpt-kpi .v{font-size:24px;font-weight:700;margin-top:2px}
+  .rpt-bar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}
+  .rpt-bar .lb{width:130px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+  .rpt-bar .tr{flex:1;background:#f1f5f9;border-radius:4px;height:14px;overflow:hidden}
+  .rpt-bar .fl{height:100%;background:var(--brand);border-radius:4px;min-width:2px}
+  .rpt-bar .vl{width:42px;text-align:right;font-weight:600}
+  .spark{display:flex;align-items:flex-end;gap:3px;height:70px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .spark i{flex:1;background:var(--brand);border-radius:2px 2px 0 0;min-height:2px;opacity:.85}
+  .file-dl{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:#fff}
+  .file-dl .fi{flex:1;min-width:0} .file-dl .fi b{font-size:13px} .file-dl .fi p{margin:2px 0 0;font-size:12px;color:var(--muted)}
+  .perm-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 14px;font-size:12.5px}
+  .perm-grid label{display:flex;gap:7px;align-items:center;cursor:pointer}
+  .perm-grid input{width:auto;min-width:auto}
+  @media(max-width:900px){.app{display:block}aside{width:100%;height:auto;position:static;display:flex;flex-wrap:wrap;padding:10px}.brand{width:100%;padding:6px 10px 10px}.nav-item{padding:8px 12px;border-left:0;border-bottom:2px solid transparent}.nav-item.on{border-bottom-color:var(--brand)}.cards{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}.wrap{padding:16px}}
+
+  /* ===== v1.2.4 设备详情三栏工作台 ===== */
+  .detail-3col{display:flex;gap:14px;align-items:flex-start}
+  .dt-tree{width:262px;flex:none;background:#fff;border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;max-height:calc(100vh - 116px);position:sticky;top:76px;overflow:hidden}
+  .dt-head{padding:13px 14px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .dt-head b{font-size:14px;color:var(--brand)} .dt-head span{font-size:11px;color:var(--muted);margin-left:auto}
+  .dt-tools{display:flex;gap:5px;padding:9px 10px;border-bottom:1px solid var(--line);flex:none}
+  .dt-tools input{flex:1;min-width:0;font-size:12px;padding:6px 8px}
+  .dt-tools button{padding:5px 8px;font-size:11px}
+  .dt-body{flex:1;overflow:auto;padding:8px}
+  .dt-foot{padding:8px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+  .dt-root{font-size:12px;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line);margin-bottom:6px;cursor:pointer;border-radius:6px}
+  .dt-root:hover,.dt-g:hover,.dt-dev:hover{background:var(--brand-soft)}
+  .dt-root.on{color:var(--brand);font-weight:600}
+  .dt-g{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:6px;cursor:pointer;font-size:12.5px;user-select:none}
+  .dt-g.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .dt-g .tw{width:14px;text-align:center;color:var(--muted);flex:none}
+  .dt-g .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dt-g .tc{font-size:11px;color:var(--muted);flex:none}
+  .dt-dev{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 24px;border-radius:5px;cursor:pointer;font-size:12px;color:#475569}
+  .dt-dev.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .dt-dev .td{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,monospace}
+  .dt-dev .dot{width:6px;height:6px;border-radius:50%;flex:none;background:#cbd5e1}
+  .dt-dev .dot.ok{background:var(--ok)} .dt-dev .dot.bad{background:var(--bad)}
+  .dt-more{padding:4px 8px 4px 36px;font-size:11px;color:var(--brand);cursor:pointer;border-radius:5px}
+  .dt-more:hover{background:var(--brand-soft)}
+  .dt-empty{padding:14px 8px;color:var(--muted);font-size:12px}
+  .dt-main{flex:1;min-width:0}
+  .dt-table-wrap{overflow:auto;max-height:calc(100vh - 280px)}
+  .dt-main table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .dt-main th{position:sticky;top:0;background:#f8fafc;text-align:left;padding:8px 10px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+  .dt-main td{padding:7px 10px;border-bottom:1px solid #f1f3f5;white-space:nowrap}
+  .dt-main .two{grid-template-columns:1fr}
+  .dt-main #dtDetail td{white-space:normal;word-break:break-word}
+  .dt-row{cursor:pointer} .dt-row:hover>td{background:#f1f5f9}
+  @media(max-width:1100px){.detail-3col{display:block}.dt-tree{width:100%;max-height:300px;position:static;margin-bottom:14px}.dt-table-wrap{max-height:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><b>NCM 备份平台</b><span>v1.2.4 · 三栏资产工作台</span></div>
+    <div class="nav-group open" data-group="dev"><div class="nav-group-title" onclick="toggleNavGroup(this)"><span class="caret">▾</span>设备管理</div><div class="nav-group-items">
+      <div class="nav-item on" data-view="overview"><span class="nav-dot"></span>设备总览</div>
+      <div class="nav-item" data-view="add"><span class="nav-dot"></span>新增设备</div>
+      <div class="nav-item" data-view="bulk"><span class="nav-dot"></span>批量导入<span class="nv-badge">CSV/Excel</span></div>
+      <div class="nav-item" data-view="edit"><span class="nav-dot"></span>修改设备</div>
+    </div></div>
+    <div class="nav-group open" data-group="cfg"><div class="nav-group-title" onclick="toggleNavGroup(this)"><span class="caret">▾</span>配置与版本</div><div class="nav-group-items">
+      <div class="nav-item" data-view="diff"><span class="nav-dot"></span>配置对比</div>
+      <div class="nav-item" data-view="archive"><span class="nav-dot"></span>版本归档</div>
+      <div class="nav-item" data-view="detail"><span class="nav-dot"></span>设备详情</div>
+      <div class="nav-item" data-view="bootstrap"><span class="nav-dot"></span>初始化向导</div>
+    </div></div>
+    <div class="nav-group open" data-group="mon"><div class="nav-group-title" onclick="toggleNavGroup(this)"><span class="caret">▾</span>监控与分析</div><div class="nav-group-items">
+      <div class="nav-item" data-view="status"><span class="nav-dot"></span>系统状态</div>
+      <div class="nav-item" data-view="alerts"><span class="nav-dot"></span>告警通知</div>
+      <div class="nav-item" data-view="reports"><span class="nav-dot"></span>报表统计</div>
+      <div class="nav-item" data-view="ai"><span class="nav-dot"></span>AI 分析</div>
+      <div class="nav-item" data-view="audit"><span class="nav-dot"></span>操作审计</div>
+    </div></div>
+    <div class="nav-group open" data-group="sys"><div class="nav-group-title" onclick="toggleNavGroup(this)"><span class="caret">▾</span>系统管理</div><div class="nav-group-items">
+      <div class="nav-item" data-view="config"><span class="nav-dot"></span>系统配置</div>
+      <div class="nav-item nav-hide" data-view="users" id="navUsers"><span class="nav-dot"></span>账号管理</div>
+    </div></div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <h1 id="pageTitle">设备总览</h1>
+      <div class="status"><span class="live" id="live"><i></i>管理页面在线</span><span id="meta">加载中…</span></div>
+      <div class="userbox" id="userbox" style="margin-left:auto">
+        <span class="avatar" id="avatar">?</span>
+        <span id="who">加载中…</span>
+        <button class="ghost sm" onclick="openSelfPwd()">改密码</button>
+        <button class="ghost sm" onclick="doLogout()">登出</button>
+      </div>
+    </div>
+    <div class="wrap" id="view"></div>
+  </main>
+</div>
+<div id="pwdModal" class="modal-mask" style="display:none">
+  <div class="modal-card">
+    <h2>修改我的密码</h2>
+    <div class="sub">所有账号都可以修改自己的密码。修改后当前会话仍有效，下次登录用新密码。</div>
+    <div class="field"><label>当前密码</label><input type="password" id="sp_old" placeholder="输入当前密码"></div>
+    <div class="field"><label>新密码（至少 8 位）</label><input type="password" id="sp_new" placeholder="输入新密码"></div>
+    <div class="field"><label>确认新密码</label><input type="password" id="sp_confirm" placeholder="再输一次新密码"></div>
+    <button onclick="saveSelfPwd()">确认修改</button>
+    <button class="ghost" onclick="closeSelfPwd()">取消</button>
+    <div class="err" id="spErr"></div>
+  </div>
+</div>
+<div id="gModal" class="modal-mask" style="display:none">
+  <div class="modal-card">
+    <h2 id="gTitle">新建分组</h2>
+    <div class="sub">分组树存在 groups.json，只影响页面展示，router.db 和 oxidized 都不会被改动；设备自己的账号组照旧决定用哪套密码。</div>
+    <div class="field"><label>分组名称（1-32 字符，不能含 : / 引号）</label><input type="text" id="gName" placeholder="例如 上海-接入"></div>
+    <div class="field"><label>备注（可选）</label><input type="text" id="gNote" placeholder="例如 上海机房接入层交换机"></div>
+    <button onclick="saveGroup()">保存</button>
+    <button class="ghost" onclick="closeGroup()">取消</button>
+    <div class="err" id="gErr"></div>
+  </div>
+</div>
+<div id="mModal" class="modal-mask" style="display:none">
+  <div class="modal-card">
+    <h2>移动设备</h2>
+    <div class="sub">只改设备的归属分组，不动 IP、模型和账号组，也不需要重新采集。</div>
+    <div class="field"><label>设备</label><input type="text" id="mDev" disabled></div>
+    <div class="field"><label>移动到</label><select id="mTarget"></select></div>
+    <button onclick="saveMove()">确认移动</button>
+    <button class="ghost" onclick="closeMove()">取消</button>
+    <div class="err" id="mErr"></div>
+  </div>
+</div>
+<div id="cloneModal" class="modal-mask" style="display:none">
+  <div class="modal-card" style="width:800px;max-height:92vh;overflow:auto">
+    <h2>主机克隆</h2>
+    <div class="sub">参考 Zabbix 主机克隆：以一台现有设备为模板，预填名称、IP、模型、账号组、分组等全部属性，
+      逐项修改确认后创建；也可继续添加多台。创建前会做名称/IP/模型/账号组可用性检查。</div>
+    <div class="field"><label>源设备（模板）</label><input type="hidden" id="cl_src"><div id="cl_src_btn"></div></div>
+    <div class="bar" style="margin:10px 0"><b id="clCount">1 台</b>
+      <button class="sm ghost" onclick="cloneAddRow()">+ 添加一台</button>
+      <button class="sm ghost" onclick="cloneFillFromSelected()">用勾选设备作为模板</button>
+      <span class="sp"></span><span class="hint" style="margin:0">名称、IP 可逐台修改</span></div>
+    <div id="clRows"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" onclick="cloneOnePreview()">检查克隆结果</button>
+      <button onclick="cloneOneCommit()">确认创建</button>
+      <button class="ghost" onclick="closeClone()">取消</button></div>
+    <div id="clPreview" style="margin-top:12px;max-height:260px;overflow:auto"></div>
+    <div class="err" id="clErr"></div>
+    <details style="margin-top:16px;border-top:1px solid var(--line);padding-top:10px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:13px">高级：按命名规则批量生成（旧版快速添加）</summary>
+      <div class="cfg-grid" style="margin-top:12px">
+        <div class="field"><label>生成数量（1~200）</label><input type="number" id="cl_count" value="5" min="1" max="200"></div>
+        <div class="field"><label>命名模板（{n} 序号，{i} 批次，{src} 源名）</label><input type="text" id="cl_pattern" placeholder="SW-{n}"></div>
+        <div class="field"><label>起始管理 IP</label><input type="text" id="cl_ip"></div>
+        <div class="field"><label>IP 递增步长</label><input type="number" id="cl_step" value="1" min="1" max="255"></div>
+        <div class="field"><label>归入分组</label><select id="cl_gid"></select></div>
+      </div>
+      <div class="row"><button class="sm ghost" onclick="clonePreview()">检查生成结果</button><button class="sm" onclick="cloneCommit()">确认批量导入</button></div>
+    </details>
+  </div>
+</div>
+<div id="assetPickerModal" class="modal-mask" style="display:none">
+  <div class="pk-card">
+    <div class="pk-head">
+      <div><h2 id="pkTitle">选择设备</h2><div class="sub" id="pkSub">按名称 / IP / 模型 / 分组路径搜索，或先在左侧选分组缩小范围</div></div>
+      <button class="ghost sm" onclick="pkClose()">关闭 ✕</button>
+    </div>
+    <div class="pk-main">
+      <div class="pk-left" id="pkGroups"></div>
+      <div class="pk-right">
+        <input id="pkSearch" class="pk-search" placeholder="搜索设备名 / IP / 模型 / 分组路径（↑↓ 选择，回车确认）" autocomplete="off">
+        <div class="pk-list" id="pkList"></div>
+        <div class="pk-pager" id="pkPager"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script>
+const MODELS={fortigate:'飞塔防火墙',comware:'H3C Comware',vrp:'华为 VRP / USG',huawei:'华为设备',h3c:'H3C 设备'};
+const GROUPS={firewall:'防火墙账号组',switch:'交换机账号组',wireless:'无线账号组',default:'默认账号组'};
+const state={view:'overview',devices:[],selected:new Set(),treeFocus:'',devPage:1,devPageSize:50,picker:null,
+  aiModels:[],aiModelsSel:[],aiModelPrimary:'',ldapUsers:[],ldapSel:new Set(),cloneRows:[],impRows:[],impMeta:{},impResult:null,repDays:30,repData:null,userTab:'accounts',zbxData:null,exportEnc:'utf-8',exportNL:'LF',groups:[],groupOpen:{},groupEdit:null,moveDevice:null,search:'',page:1,pageSize:15,diffDevice:null,archiveDevice:null,editDevice:null,versions:[],diffData:null,diffMode:'diff',configData:null,configOpen:false,selSha:null,me:null,pwdUser:null,detailDevice:null,bootstrapId:null,auditRows:[],assetCols:null,assetMode:'list',assetDevice:null,assetTree:null,assetSearch:'',assetPage:1,assetPageSize:50};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const jsAttr=s=>esc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),2800)}
+async function api(url,opt){const r=await fetch(url,opt);let d;try{d=await r.json()}catch(e){d={ok:false,error:'服务返回异常'}}if(r.status===401&&d.login_required){location.href='/login';return d}if(!r.ok&&!d.error)d.error='HTTP '+r.status;return d}
+async function doLogout(){await post('/api/logout');location.href='/login'}
+function openSelfPwd(){$('#sp_old').value='';$('#sp_new').value='';$('#sp_confirm').value='';$('#spErr').textContent='';$('#pwdModal').style.display='flex';setTimeout(()=>$('#sp_old').focus(),0)}
+function closeSelfPwd(){$('#pwdModal').style.display='none'}
+async function saveSelfPwd(){const old=$('#sp_old').value,neu=$('#sp_new').value,cf=$('#sp_confirm').value,err=$('#spErr');
+  if(!old){err.textContent='请输入当前密码';return}
+  if(neu.length<8){err.textContent='新密码至少 8 位';return}
+  if(neu!==cf){err.textContent='两次输入的新密码不一致';return}
+  const d=await post('/api/change_password',{old_password:old,new_password:neu,confirm_password:cf});
+  if(d.ok){closeSelfPwd();toast('密码已修改，下次登录请用新密码')}
+  else{err.textContent=d.error||'修改失败'}}
+async function loadMe(){const d=await api('/api/me');if(!d.ok)return;state.me=d;
+  $('#avatar').textContent=(d.username||'?').charAt(0).toUpperCase();
+  const roleName=d.role==='admin'?'管理员':'普通用户';
+  $('#who').innerHTML=esc(d.username)+' <span class="role role-'+d.role+'">'+roleName+'</span>';
+  if(d.role==='admin')document.getElementById('navUsers').classList.remove('nav-hide');
+  state.perms=d.permissions||[];
+}
+function post(url,body){return api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+function put(url,body){return api(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})})}
+function del(url){return api(url,{method:'DELETE'})}
+
+async function loadDevices(){const d=await api('/api/devices');if(d.devices){state.devices=d.devices;state.groups=d.nodes||[];$('#meta').textContent='共 '+d.total+' 台 · 数据来自 router.db';}else{$('#meta').textContent='读取失败';toast(d.error||'读取设备列表失败')}render()}
+
+const TITLES={overview:'设备总览',add:'新增设备',bulk:'批量导入',edit:'修改设备',diff:'配置对比',archive:'版本归档',detail:'设备详情',bootstrap:'初始化向导',status:'系统状态',audit:'操作审计',users:'账号管理',alerts:'告警通知',ai:'AI 分析',config:'系统配置',zabbix:'Zabbix 配置',reports:'报表统计'};
+const viewTitle=v=>TITLES[v]||v;
+function toggleNavGroup(el){el.parentNode.classList.toggle('open')}
+/* ===== URL 随页面切换：hash 路由 #/视图[/子页签]，支持刷新、前进后退、分享 ===== */
+/* ===== 资产作用域：供资产选择器分组筛选与设备清单使用（中列资产目录树已移除） ===== */
+function treeScope(){return null}
+function scopedDevices(){const sc=treeScope();return sc?state.devices.filter(d=>sc.includes(d.gid||'')):state.devices}
+function scopedNames(){return scopedDevices().map(d=>d.name).sort()}
+function scopedLabel(){return ''}
+function enforceTreeScope(){
+  const sc=treeScope();if(!sc)return;
+  const ok=new Set(scopedNames());
+  ['detailDevice','archiveDevice','editDevice','diffDevice'].forEach(k=>{if(state[k]&&!ok.has(state[k]))state[k]=null});
+  if(aiDevice&&!ok.has(aiDevice))aiDevice=null;
+  state.selected=new Set([...state.selected].filter(n=>ok.has(n)));
+}
+function hashParts(){const h=(location.hash||'').replace(/^#\/?/,'').split('/');return [h[0]||'overview',h[1]||'']}
+function setHash(v,sub){const h='#/'+v+(sub?'/'+sub:'');if(location.hash!==h){location.hash=h}else{applyHash()}}
+function go(v,sub){
+  if(v==='zabbix'){v='config';sub=sub||'zabbix'}
+  if(v==='config'&&!sub)sub=cfgTab||'archive';
+  if(v==='users'&&!sub)sub=state.userTab||'accounts';
+  setHash(v,sub);
+}
+function applyHash(){
+  const [v,sub]=hashParts();
+  state.view=(v==='zabbix')?'config':v;
+  if(state.view==='config')cfgTab=sub||'archive';
+  if(state.view==='users')state.userTab=sub||'accounts';
+  if(state.view==='detail'){
+    if(sub){state.assetMode='detail';try{state.assetDevice=decodeURIComponent(sub)}catch(e){state.assetDevice=sub}}
+    else{state.assetMode='list';state.assetDevice=null}
+  }
+  syncNav(state.view==='config'&&cfgTab==='zabbix'?'config':state.view);
+  if(state.view==='config'&&cfgTab==='zabbix')$('#pageTitle').textContent='系统配置 · Zabbix 监控';
+  render();
+}
+window.addEventListener('hashchange',applyHash);
+function syncNav(v){document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('on',x.dataset.view===v));
+  document.querySelectorAll('.nav-group').forEach(g=>{if(g.querySelector('.nav-item[data-view="'+v+'"]'))g.classList.add('open')});
+  $('#pageTitle').textContent=viewTitle(v)}
+document.querySelectorAll('.nav-item').forEach(n=>n.onclick=()=>{
+  go(n.dataset.view,n.dataset.sub);
+  if(n.dataset.view==='diff'){const d=state.diffDevice||(state.devices[0]&&state.devices[0].name);if(d)openDiff(d);}
+});
+
+function badges(d){
+  const st=d.status==='ok'? '<span class="tag t-ok">采集正常</span>'
+    : d.status==='unknown'? '<span class="tag t-gray">未采集</span>'
+    : '<span class="tag t-bad">采集失败</span>';
+  const last=d.last?String(d.last).replace('T',' ').slice(0,16):'—';
+  return st+' <span class="pill">'+esc(last)+'</span>';
+}
+function modelName(m){return MODELS[m]||m}
+function groupName(g){return GROUPS[g]||g}
+
+function childrenOf(pid){return state.groups.filter(n=>(n.parent||'')===(pid||'')).sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh'))}
+function groupTotal(id){
+  const own=state.devices.filter(d=>d.gid===id).length;
+  return own+childrenOf(id).reduce((s,k)=>s+groupTotal(k.id),0);
+}
+function actions(name){
+  return '<button class="sm ghost" onclick="openDetail(\''+jsAttr(name)+'\')">详情</button> '+
+    '<button class="sm ghost" onclick="openDiff(\''+esc(name)+'\')">对比</button> '+
+    '<button class="sm ghost" onclick="openMove(\''+esc(name)+'\')">移动</button> '+
+    '<button class="sm ghost" onclick="openClone(\''+esc(name)+'\')">克隆</button> '+
+    '<button class="sm ghost" onclick="openEdit(\''+esc(name)+'\')">修改</button> '+
+    '<button class="sm danger" onclick="removeDev(\''+esc(name)+'\')">删除</button>';
+}
+function chk(d){return '<input type="checkbox" data-sel="'+esc(d.name)+'" '+(state.selected.has(d.name)?'checked':'')+' onchange="selOne(this)">'}
+function deviceRow(d){
+  return '<tr'+(d.name===state.treeFocus?' class="row-focus"':'')+'><td>'+chk(d)+'</td><td class="mono"><b>'+esc(d.name)+'</b></td>'+
+    '<td class="mono">'+esc(d.ip)+'</td>'+
+    '<td>'+esc(modelName(d.model))+'</td>'+
+    '<td>'+esc(groupName(d.group))+'</td>'+
+    '<td>'+badges(d)+'</td>'+
+    '<td>'+actions(d.name)+'</td></tr>';
+}
+function devTable(devs,depth){
+  return '<div class="gdev" style="padding-left:'+(depth*18+26)+'px">'+
+    '<table><thead><tr><th style="width:28px"><input type="checkbox" onchange="selVisible(this)" title="全选当前可见设备"></th><th>设备名</th><th>管理 IP</th><th>模型</th><th>账号组</th><th>状态</th><th>操作</th></tr></thead>'+
+    '<tbody>'+devs.map(deviceRow).join('')+'</tbody></table></div>';
+}
+// 搜索结果用扁平表，多一列「所属分组」，否则看不出设备在哪
+function devTableFlat(list){
+  return '<div class="gdev" style="padding-left:0">'+
+    '<table><thead><tr><th style="width:28px"><input type="checkbox" onchange="selVisible(this)"></th><th>设备名</th><th>所属分组</th><th>管理 IP</th><th>模型</th><th>账号组</th><th>状态</th><th>操作</th></tr></thead>'+
+    '<tbody>'+list.map(d=>'<tr'+(d.name===state.treeFocus?' class="row-focus"':'')+'><td>'+chk(d)+'</td><td class="mono"><b>'+esc(d.name)+'</b></td>'+
+      '<td>'+esc(groupPathOf(d.gid)||'未分组')+'</td>'+
+      '<td class="mono">'+esc(d.ip)+'</td>'+
+      '<td>'+esc(modelName(d.model))+'</td>'+
+      '<td>'+esc(groupName(d.group))+'</td>'+
+      '<td>'+badges(d)+'</td><td>'+actions(d.name)+'</td></tr>').join('')+'</tbody></table></div>';
+}
+function renderNode(n,depth){
+  const kids=childrenOf(n.id);
+  const devs=state.devices.filter(d=>d.gid===n.id);
+  const open=state.groupOpen[n.id]!==false;
+  const has=(kids.length||devs.length);
+  let h='<div class="gnode" style="padding-left:'+(depth*18+10)+'px">'+
+    '<span class="gtog" onclick="toggleGroup(\''+n.id+'\')">'+(has?(open?'▾':'▸'):'·')+'</span>'+
+    '<b>'+esc(n.name)+'</b>'+
+    '<span class="gcount">'+groupTotal(n.id)+' 台</span>'+
+    (n.note?'<span class="gnote">'+esc(n.note)+'</span>':'<span class="gnote"></span>')+
+    '<span class="gops">'+
+      '<button class="sm ghost" onclick="openGroupCreate(\''+n.id+'\')">+ 子分组</button>'+
+      '<button class="sm ghost" onclick="openGroupRename(\''+n.id+'\')">重命名</button>'+
+      '<button class="sm danger" onclick="removeGroup(\''+n.id+'\')">删除</button>'+
+    '</span></div>';
+  if(open&&has){
+    kids.forEach(k=>{h+=renderNode(k,depth+1)});
+    if(devs.length)h+=devTable(devs,depth);
+  }
+  return h;
+}
+function renderOverview(){
+  const all=state.devices;
+  const ok=all.filter(d=>d.status==='ok').length;
+  const unknown=all.filter(d=>d.status==='unknown').length;
+  const bad=all.filter(d=>d.status==='bad'||d.status==='error').length;
+  const q=state.search.trim().toLowerCase();
+  const list=q?all.filter(d=>[d.name,d.ip,d.model,d.group].some(v=>String(v||'').toLowerCase().includes(q))):all;
+
+  const size=state.devPageSize||50,big=all.length>200;
+  let body='';
+  if(q||big){
+    const pages=Math.max(1,Math.ceil(list.length/size));
+    if(state.devPage>pages)state.devPage=pages;
+    const slice=list.slice((state.devPage-1)*size,state.devPage*size);
+    body=(list.length?devTableFlat(slice):'<div class="note">没有匹配的设备</div>')+
+      '<div class="pager">共 '+list.length+' 台 · 第 '+state.devPage+'/'+pages+' 页 · 每页 '+
+      '<select style="width:auto;padding:3px 6px" onchange="devPageSizeChange(this.value)">'+
+      [25,50,100,200].map(n=>'<option value="'+n+'"'+(n===size?' selected':'')+'>'+n+'</option>').join('')+'</select> 条 '+
+      '<button class="sm ghost" onclick="devPage(-1)">上一页</button><button class="sm ghost" onclick="devPage(1)">下一页</button></div>';
+  }else{
+    const roots=childrenOf('');
+    body=roots.map(n=>renderNode(n,0)).join('');
+    const un=all.filter(d=>!d.gid);
+    body+='<div class="gnode gnode-un"><span class="gtog">·</span><b>未分组</b>'+
+      '<span class="gcount">'+un.length+' 台</span><span class="gnote"></span></div>';
+    if(un.length)body+=devTable(un,0);
+    if(!roots.length&&!un.length)body='<div class="note">还没有设备。点左侧“新增设备”或“批量导入”添加。</div>';
+  }
+
+  $('#view').innerHTML=
+   '<div class="cards"><div class="card"><div class="k">设备总数</div><div class="v">'+all.length+'</div></div><div class="card ok"><div class="k">采集正常</div><div class="v">'+ok+'</div></div><div class="card warn"><div class="k">尚未采集</div><div class="v">'+unknown+'</div></div><div class="card bad"><div class="k">采集失败</div><div class="v">'+bad+'</div></div></div>'+
+   '<div class="panel"><h2>设备清单</h2><div class="sub">设备本身仍来自 <span class="mono">/opt/oxidized-backup/config/router.db</span>（4 列不变）；这里的分组是管理用的树，存在 <span class="mono">groups.json</span>，oxidized 完全不读</div>'+
+   '<div class="row"><input class="search" type="text" id="search" placeholder="搜索设备名 / IP / 模型 / 账号组" value="'+esc(state.search)+'"><button onclick="loadDevices()">搜索</button><button class="ghost" onclick="openGroupCreate(\'\')">+ 新建分组</button><button class="ghost" onclick="expandAll(true)">展开全部</button><button class="ghost" onclick="expandAll(false)">收起全部</button><button class="ghost" onclick="post(\'/api/reload\').then(d=>toast(d.ok?\'已通知 Oxidized 重载清单\':\'重载失败，请检查 Oxidized\'))">立即重载清单</button><button class="ghost" onclick="loadDevices()">刷新</button></div>'+
+   batchBar()+
+   body+
+   '<div class="pager">共 '+all.length+' 台 · '+(function(){let c=0;(function w(p){childrenOf(p).forEach(n=>{c++;w(n.id)})})('');return c})()+' 个分组 · 未分组 '+all.filter(d=>!d.gid).length+' 台</div></div>';
+  $('#search').oninput=e=>{state.search=e.target.value;state.devPage=1;clearTimeout(window._sT);window._sT=setTimeout(()=>{render();const x=$('#search');if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}},180)};
+  $('#search').onkeydown=e=>{if(e.key==='Enter')loadDevices();};
+}
+
+function devPage(d){state.devPage=Math.max(1,(state.devPage||1)+d);render()}
+function devPageSizeChange(v){state.devPageSize=+v||50;state.devPage=1;render()}
+function toggleGroup(id){state.groupOpen[id]=!(state.groupOpen[id]!==false);render()}
+function expandAll(open){
+  state.groupOpen={};
+  if(!open)state.groups.forEach(g=>{state.groupOpen[g.id]=false});
+  render();
+}
+function groupPathOf(gid){
+  if(!gid)return '';
+  const by={};state.groups.forEach(n=>{by[n.id]=n});
+  const parts=[];let cur=by[gid],guard=0;
+  while(cur&&guard<12){parts.push(cur.name);cur=by[cur.parent];guard++}
+  return parts.reverse().join(' / ');
+}
+// 配置对比 / 版本归档里的设备下拉：按分组做成 optgroup，一眼看出设备在哪
+function deviceOptions(selected){
+  const known={};state.groups.forEach(g=>{known[g.id]=1});
+  const bucket={};
+  scopedDevices().forEach(d=>{
+    const k=(d.gid&&known[d.gid])?d.gid:'';
+    (bucket[k]=bucket[k]||[]).push(d);
+  });
+  const one=d=>'<option value="'+esc(d.name)+'" '+(d.name===selected?'selected':'')+'>'+esc(d.name)+'</option>';
+  const sorter=(a,b)=>String(a.name).localeCompare(String(b.name),'zh');
+  let html='';
+  flatGroups().forEach(g=>{
+    const arr=(bucket[g.id]||[]).sort(sorter);
+    if(!arr.length)return;
+    html+='<optgroup label="'+esc('　'.repeat(g.depth)+g.name)+'">'+arr.map(one).join('')+'</optgroup>';
+  });
+  const un=(bucket['']||[]).sort(sorter);
+  if(un.length)html+='<optgroup label="未分组">'+un.map(one).join('')+'</optgroup>';
+  if(selected&&!scopedDevices().some(d=>d.name===selected)){
+    html='<option value="'+esc(selected)+'" selected>'+esc(selected)+'</option>'+html;
+  }
+  return html;
+}
+function flatGroups(){
+  const out=[];
+  (function walk(pid,d){childrenOf(pid).forEach(n=>{out.push({id:n.id,name:n.name,depth:d});walk(n.id,d+1)})})('',0);
+  return out;
+}
+
+function openGroupCreate(parentId){
+  const p=state.groups.find(n=>n.id===parentId);
+  state.groupEdit={mode:'create',parent:parentId||''};
+  $('#gTitle').textContent=p?('在「'+p.name+'」下新建分组'):'新建顶层分组';
+  $('#gName').value='';$('#gNote').value='';$('#gErr').textContent='';
+  $('#gModal').style.display='flex';setTimeout(()=>$('#gName').focus(),0);
+}
+function openGroupRename(id){
+  const n=state.groups.find(x=>x.id===id)||{id:id,name:'',note:''};
+  state.groupEdit={mode:'rename',id:id};
+  $('#gTitle').textContent='重命名分组';
+  $('#gName').value=n.name;$('#gNote').value=n.note||'';$('#gErr').textContent='';
+  $('#gModal').style.display='flex';setTimeout(()=>$('#gName').focus(),0);
+}
+function closeGroup(){$('#gModal').style.display='none'}
+async function saveGroup(){
+  const name=$('#gName').value.trim(),note=$('#gNote').value.trim();
+  if(!name){$('#gErr').textContent='请输入分组名';return}
+  const e=state.groupEdit||{mode:'create',parent:''};
+  const d=e.mode==='rename'
+    ? await put('/api/groups/'+encodeURIComponent(e.id),{name:name,note:note})
+    : await post('/api/groups',{name:name,note:note,parent:e.parent||''});
+  if(d.ok){closeGroup();toast(e.mode==='rename'?'已重命名为 '+name:'已新建分组 '+name);loadDevices()}
+  else{$('#gErr').textContent=d.error||'保存失败'}
+}
+async function removeGroup(id){
+  const n=state.groups.find(x=>x.id===id)||{name:''};
+  const kids=state.groups.filter(x=>x.parent===id);
+  const total=groupTotal(id);
+  const msg='删除分组「'+n.name+'」？'+
+    (kids.length?('\n它下面还有 '+kids.length+' 个子分组，会一起删除。'):'')+
+    (total?('\n其中 '+total+' 台设备会变成「未分组」，设备本身不会被删除。'):'');
+  if(!confirm(msg))return;
+  const d=await del('/api/groups/'+encodeURIComponent(id));
+  if(d.ok){toast('已删除分组 '+n.name);loadDevices()}else{toast(d.error||'删除失败')}
+}
+
+function openMove(name){
+  state.moveDevice=name;
+  $('#mDev').value=name;
+  const cur=(state.devices.find(d=>d.name===name)||{}).gid||'';
+  const opts=flatGroups().map(g=>'<option value="'+g.id+'" '+(g.id===cur?'selected':'')+'>'+esc('　'.repeat(g.depth)+g.name)+'</option>').join('');
+  $('#mTarget').innerHTML='<option value="" '+(cur?'':'selected')+'>（未分组）</option>'+opts;
+  $('#mErr').textContent='';
+  $('#mModal').style.display='flex';
+}
+function closeMove(){$('#mModal').style.display='none'}
+async function saveMove(){
+  const name=state.moveDevice,gid=$('#mTarget').value;
+  const d=await put('/api/devices/'+encodeURIComponent(name)+'/group',{gid:gid});
+  if(d.ok){closeMove();toast(gid?'已移动设备':'已移出分组');loadDevices()}
+  else{$('#mErr').textContent=d.error||'移动失败'}
+}
+function groupOptions(selected){
+  const opts=flatGroups().map(g=>'<option value="'+g.id+'" '+(g.id===selected?'selected':'')+'>'+esc('　'.repeat(g.depth)+g.name)+'</option>').join('');
+  return '<option value="" '+(selected?'':'selected')+'>（未分组）</option>'+opts;
+}
+function renderAdd(){
+  $('#view').innerHTML='<div class="panel"><h2>新增单台设备</h2><div class="sub">提交后写入 router.db，并立即通知 Oxidized 重载</div><div class="two"><div>'+
+   '<div class="field"><label>设备名（Git 中的文件名，必须唯一；允许字母数字和 . _ - @ # + ( )）</label><input type="text" id="f_name" placeholder="例如 HQ-C-SW-001"></div>'+
+   '<div class="field"><label>管理 IP</label><input type="text" id="f_ip" placeholder="例如 192.168.30.11"></div>'+
+   '<div class="field"><label>采集模型</label><select id="f_model">'+Object.keys(MODELS).map(m=>'<option value="'+m+'">'+MODELS[m]+' ('+m+')</option>').join('')+'</select></div>'+
+   '<div class="field"><label>账号组（决定用哪套登录密码）</label><select id="f_group">'+Object.keys(GROUPS).map(g=>'<option value="'+g+'">'+GROUPS[g]+' ('+g+')</option>').join('')+'</select></div>'+
+   '<div class="field"><label>所属分组（像给新同事选部门，可多层嵌套）</label><select id="f_gid">'+groupOptions('')+'</select></div>'+
+   '<button onclick="addOne()">添加设备</button> <button class="ghost" onclick="go(\'overview\')">返回列表</button><div class="err" id="addErr"></div></div><div>'+
+   '<div class="note"><b>真实系统对应动作</b><br>在 <span class="mono">/opt/oxidized-backup/config/router.db</span> 追加一行：<span class="cmd">设备名:管理IP:模型:账号组</span>例如：<span class="cmd">HQ-C-SW-001:192.168.30.11:vrp:switch</span><br><br><b>分组不写进 router.db</b><br>所选分组存在 <span class="mono">groups.json</span> 和 <span class="mono">device_groups.json</span> 里，oxidized 完全不读，所以加设备或换分组都不会影响采集。</div></div></div></div>';
+}
+async function addOne(){
+  const body={name:$('#f_name').value.trim(),ip:$('#f_ip').value.trim(),model:$('#f_model').value,group:$('#f_group').value,gid:$('#f_gid').value};
+  const d=await post('/api/devices',body);
+  if(d.ok){toast('已添加 '+d.name+(d.reloaded?'，Oxidized 已重载':'；请手动重载'));go('overview');loadDevices()}
+  else{$('#addErr').textContent=d.error||'添加失败'}
+}
+
+/* 批量导入向导由文件末尾的 v1.1.0 区块实现（renderImport / impParse / impCommit 等） */
+
+function openEdit(name){state.editDevice=name;state.view='edit';document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('on',x.dataset.view==='edit'));$('#pageTitle').textContent='修改设备';render()}
+function renderEdit(){
+  const names=scopedNames();
+  const cur=scopedDevices().find(d=>d.name===state.editDevice)||scopedDevices()[0];
+  if(!cur){$('#view').innerHTML='<div class="panel"><div class="note">还没有设备，请先新增。</div></div>';return}
+  state.editDevice=cur.name;
+  $('#view').innerHTML='<div class="panel"><h2>修改设备</h2><div class="sub">选择设备后修改 IP / 模型 / 分组，保存即写回清单并重载</div>'+
+   '<div class="field" style="max-width:420px"><label>选择设备</label>'+pickerHTML('edit')+'</div>'+
+   '<div class="two"><div><div class="field"><label>设备名（不可改，改名请删除后新建）</label><input type="text" value="'+esc(cur.name)+'" disabled></div>'+
+   '<div class="field"><label>管理 IP</label><input type="text" id="e_ip" value="'+esc(cur.ip)+'"></div>'+
+   '<div class="field"><label>采集模型</label><select id="e_model">'+Object.keys(MODELS).map(m=>'<option value="'+m+'" '+(m===cur.model?'selected':'')+'>'+MODELS[m]+' ('+m+')</option>').join('')+'</select></div>'+
+   '<div class="field"><label>账号分组</label><select id="e_group">'+Object.keys(GROUPS).map(g=>'<option value="'+g+'" '+(g===cur.group?'selected':'')+'>'+GROUPS[g]+' ('+g+')</option>').join('')+'</select></div>'+
+   '<div class="field"><label>所属分组</label><select id="e_gid">'+groupOptions(cur.gid||'')+'</select></div>'+
+   '<button onclick="saveEdit()">保存修改</button> <button class="ghost" onclick="go(\'overview\')">返回列表</button><div class="err" id="editErr"></div></div>'+
+   '<div><div class="note"><b>说明</b><br>设备名是 Git 仓库里的文件名，改动它会丢失历史关联，所以这里不提供改名。确需改名：先删除旧设备，再用新名字新增。</div></div></div></div>';
+}
+async function saveEdit(){
+  const d=await put('/api/devices/'+encodeURIComponent(state.editDevice),{ip:$('#e_ip').value.trim(),model:$('#e_model').value,group:$('#e_group').value,gid:$('#e_gid').value});
+  if(d.ok){toast('已保存 '+(d.reloaded?'，Oxidized 已重载':'；请手动重载'));await loadDevices();renderEdit()}
+  else{$('#editErr').textContent=d.error||'保存失败'}
+}
+async function removeDev(name){
+  if(!confirm('确认从清单删除 '+name+'？（Git 里的历史配置仍会保留）'))return;
+  const d=await del('/api/devices/'+encodeURIComponent(name));
+  toast(d.ok?'已删除 '+name:(d.error||'删除失败'));loadDevices();
+}
+
+function openDiff(name){state.diffDevice=name;state.view='diff';state.diffData=null;state.configData=null;state.configOpen=false;state.versions=[];state.selSha=null;document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('on',x.dataset.view==='diff'));$('#pageTitle').textContent='配置对比';loadVersions(name)}
+async function loadVersions(name){
+  state.diffData=null;state.configData=null;state.versions=[];
+  const d=await api('/api/versions/'+encodeURIComponent(name));
+  state.versions=d.versions||[];
+  if(!state.versions.length){
+    state.diffData={ok:false,error:d.error||'该设备还没有配置历史。第一次采集成功、并且配置真的发生变化之后，才会出现版本记录。'};
+    renderDiff();return;
+  }
+  state.selSha=state.versions[0].sha;
+  renderDiff();
+  loadCurrent(name);
+}
+function curMode(){return state.diffMode||'diff'}
+function prevShaOf(sha){
+  const i=state.versions.findIndex(v=>v.sha===sha);
+  return (i>=0&&state.versions[i+1])?state.versions[i+1].sha:sha;
+}
+function loadCurrent(name){
+  if(!state.versions.length){renderDiff();return}
+  const sha=state.selSha||state.versions[0].sha;
+  if(curMode()==='config')return loadConfig(name,sha);
+  return loadDiff2(name,prevShaOf(sha),sha);
+}
+async function loadDiff2(name,oldSha,newSha){
+  const d=await api('/api/diff/'+encodeURIComponent(name)+'?old='+encodeURIComponent(oldSha)+'&new='+encodeURIComponent(newSha)+'&ctx=3');
+  state.diffData=d;renderDiff();
+}
+async function loadConfig(name,sha){
+  const d=await api('/api/config/'+encodeURIComponent(name)+(sha?'?ver='+encodeURIComponent(sha):''));
+  state.configData=d;state.configOpen=false;renderDiff();
+}
+function setMode(m){
+  if(curMode()===m)return;
+  state.diffMode=m;renderDiff();loadCurrent(state.diffDevice);
+}
+function switchVer(){
+  const el=$('#d_new');if(!el)return;
+  state.selSha=el.value;loadCurrent(state.diffDevice);
+}
+function toggleConfig(){state.configOpen=!state.configOpen;renderDiff()}
+function renderDiff(){
+  const names=scopedNames();
+  const sel=state.diffDevice||names[0];
+  if(!sel){$('#view').innerHTML='<div class="panel"><div class="note">还没有设备。</div></div>';return}
+  const m=curMode(),d=state.diffData,c=state.configData;
+  const curSha=state.selSha||(state.versions[0]&&state.versions[0].sha)||'';
+  const hasVer=!!state.versions.length;
+  // 顶部工具条：选择设备 + 选择版本 并排
+  const tools='<div class="row" style="align-items:flex-end;margin-bottom:12px">'+
+    '<div class="field" style="flex:1 1 220px;min-width:0;margin-bottom:0">'+
+      '<label>选择设备</label>'+
+      pickerHTML('diff')+
+    '</div>'+
+    '<div class="field" style="flex:2 1 320px;min-width:0;margin-bottom:0">'+
+      '<label>查看版本（选中的是「新」版本）</label>'+
+      (hasVer
+        ?'<select id="d_new" onchange="switchVer()">'+state.versions.map(v=>'<option value="'+esc(v.sha)+'" '+(v.sha===curSha?'selected':'')+'>'+esc(v.time)+(v.msg?' · '+esc(v.msg):'')+'</option>').join('')+'</select>'
+        :'<select disabled><option>暂无版本</option></select>')+
+    '</div>'+
+    '<button class="ghost" style="margin-bottom:1px" onclick="go(\'archive\')">查看归档文件</button>'+
+  '</div>';
+  // 模式切换：只显示差异 / 看整份配置（折叠）
+  const modes='<div class="modes">'+
+    '<button class="'+(m==='diff'?'on':'')+'" onclick="setMode(\'diff\')">版本对比</button>'+
+    '<button class="'+(m==='config'?'on':'')+'" onclick="setMode(\'config\')">配置内容</button>'+
+  '</div>';
+  let body='';
+  if(m==='diff'){
+    if(d&&d.ok){
+      const lines=d.lines||[];
+      if(!lines.length){
+        body+='<div class="note">该版本与上一版<strong>完全相同</strong>，没有差异行。</div>';
+      }else{
+        body+='<div class="legend"><span><i class="sw" style="background:var(--add-bg);border:1px solid var(--add-ink)"></i>新增行</span><span><i class="sw" style="background:var(--del-bg);border:1px solid var(--del-ink)"></i>删除行</span><span><i class="sw" style="background:#f3f4f6;border:1px solid var(--line)"></i>未变化</span></div>'+
+          '<div class="hint">新增 '+(d.added||0)+' 行 · 删除 '+(d.removed||0)+' 行 · 只显示变更处上下 '+(d.context==null?3:d.context)+' 行，其余已省略 · 分块头标出该段配置所属对象</div>'+
+          '<div class="diff"><div class="diff-head"><span>旧：'+esc(d.old&&d.old.time||'—')+'</span><span>新：'+esc(d.new&&d.new.time||'—')+'</span></div>'+
+          lines.map(l=>{
+            if(l.type==='hunk'){
+              return '<div class="diff-hunk">'+
+                '<span class="hk-range">'+esc(l.range||l.text)+'</span>'+
+                (l.section
+                  ?'<span class="hk-sec" title="这段配置所属的对象">'+esc(l.section)+'</span>'
+                  :'<span class="hk-sec hk-none">文件开头 / 全局配置</span>')+
+              '</div>';
+            }
+            return '<div class="diff-line '+l.type+'"><span class="ln o">'+(l.oln==null?'':l.oln)+'</span><span class="ln n">'+(l.nln==null?'':l.nln)+'</span><span class="tx">'+esc(l.text||' ')+'</span></div>';
+          }).join('')+'</div>';
+      }
+    }else if(d&&d.error){body+='<div class="note">'+esc(d.error)+'</div>'}
+    else{body+='<div class="note">正在加载差异…</div>'}
+  }else{
+    if(c&&c.ok){
+      const txt=String(c.content||'').replace(/\n$/,'');
+      const arr=txt?txt.split('\n'):[];
+      body+='<div class="hint">当前查看：'+esc(c.ver&&c.ver.time||'')+'　共 '+arr.length+' 行　默认折叠，展开后才渲染内容</div>'+
+        '<div class="row"><button onclick="toggleConfig()">'+(state.configOpen?'收起配置':'展开完整配置')+'</button></div>';
+      if(state.configOpen){
+        body+='<div class="diff">'+arr.map((line,i)=>'<div class="diff-line ctx"><span class="ln o"></span><span class="ln n">'+(i+1)+'</span><span class="tx">'+esc(line||' ')+'</span></div>').join('')+'</div>';
+      }
+    }else if(c&&c.error){body+='<div class="note">'+esc(c.error)+'</div>'}
+    else{body+='<div class="note">正在读取配置…</div>'}
+  }
+  $('#view').innerHTML='<div class="panel"><h2>配置对比</h2><div class="sub">数据来自 Git 仓库的真实历史；只有配置真正变化才会产生新版本，重复备份不会。</div>'+tools+exportBar(state.diffDevice||'')+modes+body+'</div>';
+}
+
+function goLegacy(v){state.view=v;syncNav(v);render()}
+
+async function renderUsers(){
+  const tabs=[['accounts','账号列表'],['roles','角色配置'],['ldap','LDAP / AD 域登录']];
+  const bar='<div class="sec-tabs">'+tabs.map(t=>'<button class="'+(state.userTab===t[0]?'on':'')+'" onclick="go(\'users\',\''+t[0]+'\')">'+t[1]+'</button>').join('')+'</div>';
+  if(state.userTab==='roles')return renderRoles(bar);
+  if(state.userTab==='ldap')return renderLdap(bar);
+  if(!state.me||state.me.role!=='admin'){$('#view').innerHTML='<div class="panel"><div class="note">只有管理员可以管理账号。</div></div>';return}
+  api('/api/users').then(d=>{
+    const users=d.users||[];
+    const rows=users.map(u=>{
+      const nm=esc(u.username);
+      let pwdRow='';
+      if(state.pwdUser===u.username){
+        pwdRow='<tr class="pwd-editor"><td colspan="4"><div class="pwd-box">'+
+          '<b>为 '+nm+' 设置新密码</b>'+
+          '<input type="password" id="pw_new" placeholder="新密码（至少 8 位）">'+
+          '<input type="password" id="pw_confirm" placeholder="再输一次新密码">'+
+          '<button class="sm" onclick="savePwd(\''+nm+'\')">确认修改</button> '+
+          '<button class="sm ghost" onclick="cancelPwd()">取消</button>'+
+          '<div class="err" id="pwErr"></div></div></td></tr>';
+      }
+      const src=u.source==='ldap'?'<span class="tag t-gray" style="margin-left:6px">域账号</span>':'<span class="tag t-ok" style="margin-left:6px">本地</span>';
+      const roleOpts=(d.roles||['admin','operator','user','auditor']).map(r=>'<option'+(r===u.role?' selected':'')+'>'+esc(r)+'</option>').join('');
+      let permRow='';
+      if(state.permUser===u.username){
+        permRow='<tr class="pwd-editor"><td colspan="5"><div class="pwd-box" style="align-items:flex-start;flex-direction:column">'+
+          '<b>手动授权：'+nm+'</b><div class="perm-grid" id="permGrid">'+
+          (state.permList||[]).map(p=>'<label><input type="checkbox" data-perm="'+esc(p.key)+'" '+((u.permissions||[]).includes(p.key)?'checked':'')+'>'+esc(p.label||p.key)+'</label>').join('')+
+          '</div><div class="row" style="margin-top:10px"><button class="sm" onclick="savePermEditor(\''+nm+'\')">保存授权</button>'+
+          '<button class="sm ghost" onclick="state.permUser=null;renderUsers()">取消</button></div></div></td></tr>';
+      }
+      return '<tr><td class="mono"><b>'+nm+'</b>'+src+(u.username===state.me.username?' <span class="pill">当前登录</span>':'')+
+        (u.enabled===false?' <span class="tag t-bad">已禁用</span>':'')+'</td>'+
+      '<td><select style="padding:4px 6px;font-size:12px" onchange="setUserRole(\''+nm+'\',this.value)">'+roleOpts+'</select></td>'+
+      '<td>'+(u.source==='ldap'?'域密码登录 · '+esc(u.display||''):'本地哈希密码')+'</td>'+
+      '<td><button class="sm ghost" onclick="openPermEditor(\''+nm+'\')">授权</button> '+
+      '<button class="sm ghost" onclick="openPwd(\''+nm+'\')">改密码</button> '+
+      '<button class="sm ghost" onclick="toggleUserEnabled(\''+nm+'\','+(u.enabled===false?'true':'false')+')">'+(u.enabled===false?'启用':'禁用')+'</button> '+
+      '<button class="sm danger" onclick="removeUser(\''+nm+'\')">删除</button></td></tr>'+pwdRow+permRow;
+    }).join('');
+    $('#view').innerHTML=bar+'<div class="panel"><h2>账号管理</h2><div class="sub">管理员可新增账号、改密码、调整角色、删除账号。普通用户能管理设备，但看不到本页</div>'+
+      '<div class="note"><b>统一存储</b>：账号、角色、分组、系统配置均已迁移到 SQLite <span class="mono">ncm.db</span>，便于整体备份。'+
+      '<b>域账号</b>在「LDAP / AD 域登录」中选择导入，默认只给只读角色，再由管理员在此手动授权（改角色或勾选权限）。</div>'+
+      (rows?'<table><thead><tr><th>用户名</th><th>角色（可改）</th><th>来源</th><th>操作</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="note">没有账号。</div>')+
+      '</div><div class="panel"><h2>新增账号</h2><div class="two"><div>'+
+      '<div class="field"><label>用户名（3-32 位，字母开头，字母数字点横线_下划线）</label><input type="text" id="nu_name" placeholder="例如 zhangsan"></div>'+
+      '<div class="field"><label>密码（至少 8 位）</label><input type="password" id="nu_pass" placeholder="设置一个强密码"></div>'+
+      '<div class="field"><label>角色</label><select id="nu_role"><option value="user">普通用户（推荐）</option><option value="admin">管理员</option></select></div>'+
+      '<button onclick="addUser()">新增账号</button><div class="err" id="nuErr"></div></div>'+
+      '<div><div class="note"><b>给同事开账号怎么做</b><br>填用户名、设一个初始密码、角色选“普通用户”，点新增。把用户名密码私下告诉他，让他登录后自行保管。要收回权限就回来删掉这个账号。</div></div></div></div>';
+  });
+}
+async function setUserRole(u,role){
+  const d=await put('/api/users/'+encodeURIComponent(u),{role:role});
+  toast(d.ok?('已把 '+u+' 授权为 '+role):(d.error||'修改失败'));renderUsers();
+}
+async function openPermEditor(u){
+  const r=await api('/api/system/roles');state.permList=r.permissions||[];state.permUser=u;renderUsers();
+}
+async function savePermEditor(u){
+  const picked=[...document.querySelectorAll('[data-perm]')].filter(x=>x.checked).map(x=>x.dataset.perm);
+  const d=await put('/api/users/'+encodeURIComponent(u),{permissions:picked});
+  state.permUser=null;toast(d.ok?'授权已保存':(d.error||'保存失败'));renderUsers();
+}
+function toggleUserEnabled(u,enable){
+  put('/api/users/'+encodeURIComponent(u),{enabled:enable}).then(d=>{toast(d.ok?(enable?'已启用 ':'已禁用 ')+u:(d.error||'操作失败'));renderUsers()});
+}
+async function addUser(){const d=await post('/api/users',{username:$('#nu_name').value.trim(),password:$('#nu_pass').value,role:$('#nu_role').value});if(d.ok){toast('已新增账号 '+d.username);renderUsers()}else{$('#nuErr').textContent=d.error||'新增失败'}}
+function openPwd(u){state.pwdUser=u;renderUsers();setTimeout(()=>{$('#pw_new')&&$('#pw_new').focus()},0)}
+function cancelPwd(){state.pwdUser=null;renderUsers()}
+async function savePwd(u){const p1=($('#pw_new').value||'').trim(),p2=($('#pw_confirm').value||'').trim();
+  if(p1.length<8){$('#pwErr').textContent='新密码至少 8 位';return}
+  if(p1!==p2){$('#pwErr').textContent='两次输入的密码不一致';return}
+  const d=await put('/api/users/'+encodeURIComponent(u),{password:p1});
+  if(d.ok){state.pwdUser=null;toast('已修改 '+u+' 的密码');renderUsers()}
+  else{$('#pwErr').textContent=d.error||'修改失败'}}
+function changeRole(u,cur){const target=cur==='admin'?'user':'admin';if(!confirm('确认把 '+u+' 的角色改为 '+(target==='admin'?'管理员':'普通用户')+'？'))return;put('/api/users/'+encodeURIComponent(u),{role:target}).then(d=>{toast(d.ok?'已修改 '+u+' 的角色':(d.error||'修改失败'));renderUsers()})}
+function removeUser(u){if(!confirm('确认删除账号 '+u+'？该账号将无法再登录。'))return;del('/api/users/'+encodeURIComponent(u)).then(d=>{toast(d.ok?'已删除 '+u:(d.error||'删除失败'));renderUsers()})}
+function renderArchive(){
+  const names=scopedNames();const sel=state.archiveDevice||names[0];
+  if(!sel){$('#view').innerHTML='<div class="panel"><div class="note">还没有设备。</div></div>';return}
+  state.archiveDevice=sel;
+  api('/api/archive/'+encodeURIComponent(sel)).then(d=>{
+    const files=d.files||[];
+    const body=files.length?'<div class="files">'+files.map((f,i)=>'<a class="file '+(i===0?'cur':'')+'" href="/api/archive/'+encodeURIComponent(sel)+'/'+encodeURIComponent(f.name)+'" title="下载原始 gz">'+esc(f.name)+' <span class="pill">'+f.size+' B · '+esc(f.time)+'</span></a> <button class="sm ghost" onclick="exportArchiveFile(\''+esc(sel)+'\',\''+esc(f.name)+'\')">导出文本</button>').join('')+'</div>':'<div class="note">还没有归档文件。归档由 rotate_last5.rb 在配置变化时生成。</div>';
+    $('#view').innerHTML='<div class="panel"><h2>版本归档</h2><div class="sub">每台设备保留份数与天数在「系统配置 → 归档保留策略」中自定义，点击文件名可下载</div><div class="field" style="max-width:420px"><label>选择设备</label>'+pickerHTML('archive')+'</div>'+body+'<div class="note"><b>说明</b><br>这里显示的是真实目录 <span class="mono">/opt/oxidized-backup/data/archive/'+esc(sel)+'/</span> 中的文件。Git 仓库另保留完整变更历史，可用“配置对比”查看。</div></div>';
+  });
+}
+
+function render(){
+  enforceTreeScope();
+  if(state.view==='overview')renderOverview();
+  else if(state.view==='add')renderAdd();
+  else if(state.view==='bulk')renderImport();
+  else if(state.view==='edit')renderEdit();
+  else if(state.view==='diff')renderDiff();
+  else if(state.view==='archive')renderArchive();
+  else if(state.view==='users')renderUsers();
+  else if(state.view==='detail')renderDetail();
+  else if(state.view==='bootstrap')renderBootstrap();
+  else if(state.view==='status')renderStatus();
+  else if(state.view==='audit')renderAudit();
+  else if(state.view==='alerts')renderAlerts();
+  else if(state.view==='ai')renderAI();
+  else if(state.view==='config')renderConfig();
+  else if(state.view==='zabbix'){cfgTab='zabbix';renderConfig();}
+  else if(state.view==='reports')renderReports();
+}
+
+/* ===== 以下为借鉴 NCM 规格书新增的四个视图 ===== */
+function openDetail(name){assetOpen(name)}
+function kv(k,v){return '<div class="kv"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>'}
+function tagOf(s){return s==='pass'?'<span class="tag t-ok">通过</span>':s==='fail'?'<span class="tag t-bad">失败</span>':'<span class="tag t-warn">待验证</span>'}
+/* ===== v1.2.4 设备详情三栏工作台：左功能导航 / 中资产目录树 / 右资产列表与详情 ===== */
+const ASSET_COLS=[
+ {k:'name',  t:'设备名',            get:d=>d.name||''},
+ {k:'ip',    t:'管理 IP',           get:d=>d.ip||''},
+ {k:'model', t:'采集模型',          get:d=>modelName(d.model)},
+ {k:'group', t:'账号组',            get:d=>groupName(d.group)},
+ {k:'gpath', t:'所属分组',          get:d=>groupPathOf(d.gid)||'未分组'},
+ {k:'status',t:'采集状态',          get:d=>d.status==='ok'?'采集正常':(d.status==='unknown'?'未采集':'采集失败')},
+ {k:'last',  t:'最近采集',          get:d=>d.last||'—'},
+ {k:'raw',   t:'Oxidized 原始状态', get:d=>d.raw||'—'},
+ {k:'bgroup',t:'备份组',            get:d=>d.bgroup||'—'},
+ {k:'gnote', t:'分组备注',          get:d=>{const g=state.groups.find(x=>x.id===d.gid);return (g&&g.note)||'—'}},
+ {k:'gid',   t:'分组 ID',           get:d=>d.gid||'—'}
+];
+const ASSET_COL_DEFAULT=['name','ip','model','group','gpath','status','last'];
+function assetCols(){return state.assetCols||ASSET_COL_DEFAULT}
+function loadAssetCols(){
+  try{const v=JSON.parse(localStorage.getItem('ncm.assetCols')||'null');
+    if(Array.isArray(v)){const f=v.filter(k=>ASSET_COLS.some(c=>c.k===k));if(f.length)return f}}catch(e){}
+  return ASSET_COL_DEFAULT.slice();
+}
+function saveAssetCols(){try{localStorage.setItem('ncm.assetCols',JSON.stringify(state.assetCols))}catch(e){}}
+function at(){if(!state.assetTree)state.assetTree={gid:null,open:{},limit:{},expandAll:false};return state.assetTree}
+function atScope(){const g=at().gid;return g===null?null:(g?treeGids(g):[])}
+function atPath(gid){if(gid==='')return '未分组';const g=state.groups.find(x=>x.id===gid);return g?g.name:'分组'}
+function atDevices(){
+  const sc=atScope(),q=(state.assetSearch||'').trim().toLowerCase();
+  let arr=sc?state.devices.filter(d=>sc.includes(d.gid||'')):state.devices;
+  if(q)arr=arr.filter(d=>[d.name,d.ip,d.model,d.group,groupPathOf(d.gid)].some(v=>String(v||'').toLowerCase().includes(q)));
+  return arr.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh'));
+}
+function atMatch(d){const q=(state.assetSearch||'').trim().toLowerCase();
+  return !q||[d.name,d.ip,d.model,d.group,groupPathOf(d.gid)].some(v=>String(v||'').toLowerCase().includes(q))}
+/* ---- 中间栏资产目录树（只在本页渲染，绝不跳转、不改 URL） ---- */
+function atOpenOf(g){const t=at(),sc=atScope(),q=(state.assetSearch||'').trim();
+  return (g.id in t.open)?!!t.open[g.id]:(!!t.expandAll||!!q||!!(sc&&sc.includes(g.id)))}
+function atGroup(gid){
+  const t=at();t.gid=(t.gid===gid?null:gid);
+  if(t.gid)treeGids(t.gid).forEach(id=>t.open[id]=true);
+  state.assetPage=1;
+  renderAssetTreeBody();renderAssetTable();
+}
+function atExpand(open){
+  const t=at();t.expandAll=!!open;t.open={};t.limit={};
+  if(!open){const sc=atScope();(sc&&sc.length?sc:state.groups.map(g=>g.id)).forEach(id=>t.open[id]=false)}
+  renderAssetTreeBody();
+}
+function atToggle(gid,ev){if(ev&&ev.stopPropagation)ev.stopPropagation();const t=at();t.open[gid]=!atOpenOf(state.groups.find(g=>g.id===gid)||{id:gid});renderAssetTreeBody()}
+function atMore(gid){const t=at();t.limit[gid]=(t.limit[gid]||50)+50;renderAssetTreeBody()}
+function renderAssetTreeBody(){
+  const body=$('#dtTreeBody');if(!body)return;
+  const t=at(),keep=body.scrollTop,q=(state.assetSearch||'').trim(),sc=atScope();
+  const vis=new Set(sc||state.groups.map(g=>g.id));
+  const byId={};state.groups.forEach(g=>byId[g.id]=g);
+  const byParent={};state.groups.filter(g=>vis.has(g.id)).forEach(g=>{
+    let p=g.parent||'';if(!vis.has(p))p='';(byParent[p]=byParent[p]||[]).push(g)});
+  const byGid={},direct={};state.devices.forEach(d=>{if(atMatch(d)){
+    const k=d.gid||'';(byGid[k]=byGid[k]||[]).push(d);direct[k]=(direct[k]||0)+1}});
+  const total={};state.groups.forEach(g=>total[g.id]=direct[g.id]||0);
+  flatGroups().slice().reverse().forEach(g=>{const n=byId[g.id];if(n&&n.parent&&total[n.parent]!==undefined)total[n.parent]+=total[g.id]});
+  const devHtml=(d,dep)=>'<div class="dt-dev'+(state.assetDevice===d.name?' on':'')+'" style="padding-left:'+(dep*12+22)+'px" '+
+    'onclick="assetOpen(\''+jsAttr(d.name)+'\')" title="'+esc(d.name+' '+d.ip)+' · 点击查看资产详情">'+
+    '<i class="dot '+esc(d.status||'unknown')+'"></i><span class="td">'+esc(d.name)+'</span></div>';
+  const scLabel=!sc?'':(sc.length?' · 当前：'+esc(atPath(t.gid)):' · 当前：未分组');
+  let h='<div class="dt-root'+(sc?'':' on')+'" onclick="atGroup(null)">▣ 全部资产 ('+state.devices.length+')'+scLabel+'</div>';
+  const walk=(pid,dep)=>{
+    (byParent[pid]||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh')).forEach(g=>{
+      const open=atOpenOf(g),kids=(byParent[g.id]||[]).length,arr=byGid[g.id]||[],lim=t.limit[g.id]||50;
+      h+='<div class="dt-g'+(t.gid===g.id?' on':'')+'" style="padding-left:'+(dep*12+4)+'px" onclick="atGroup(\''+jsAttr(g.id)+'\')">'+
+        '<span class="tw" onclick="atToggle(\''+jsAttr(g.id)+'\',event)" title="展开/收起该组资产">'+((kids||total[g.id])?(open?'▾':'▸'):'·')+'</span>'+
+        '<span class="tn">'+esc(g.name)+'</span><span class="tc">'+total[g.id]+'</span></div>';
+      if(open){arr.slice(0,lim).forEach(d=>h+=devHtml(d,dep));
+        if(arr.length>lim)h+='<div class="dt-more" style="padding-left:'+(dep*12+22)+'px" onclick="atMore(\''+jsAttr(g.id)+'\')">还有 '+(arr.length-lim)+' 台 · 显示更多</div>'}
+      walk(g.id,dep+1);
+    });
+  };
+  walk('',0);
+  const un=byGid['']||[];
+  if((!sc||!sc.length)&&(un.length||!q)){
+    h+='<div class="dt-g" onclick="atGroup(\'\')"><span class="tw">·</span><span class="tn">未分组</span><span class="tc">'+un.length+'</span></div>';
+    if(q||t.expandAll){const lim=t.limit['']||50;un.slice(0,lim).forEach(d=>h+=devHtml(d,0));
+      if(un.length>lim)h+='<div class="dt-more" onclick="atMore(\'\')">还有 '+(un.length-lim)+' 台 · 显示更多</div>'}
+  }
+  if(!state.devices.length)h+='<div class="dt-empty">尚无资产，可在「设备总览」新增或批量导入。</div>';
+  if(sc&&sc.length&&!Object.keys(byParent).length)h+='<div class="dt-empty">该分组下暂无子分组。</div>';
+  body.innerHTML=h;body.scrollTop=keep;
+  const c=$('#dtCount');if(c)c.textContent=state.devices.length+' 台 / '+state.groups.length+' 组';
+  const f=$('#dtFoot');if(f)f.textContent=(t.gid!==null&&t.gid!==undefined)?('仅显示「'+esc(atPath(t.gid))+'」及其子组 · 点分组只过滤右侧清单'):
+    (q?'搜索命中 '+Object.values(direct).reduce((a,b)=>a+b,0)+' 台 · 点设备打开详情':
+      (t.expandAll?'已展开分组资产（每组最多 50 台）':'仅显示分组层级 · 点箭头或「展开」查看资产'));
+}
+/* ---- 右侧：资产列表 / 单资产详情 ---- */
+function colsModalHTML(){
+  return '<div id="assetColsModal" class="modal-mask" style="display:none">'+
+    '<div class="modal-card" style="width:460px"><h2>自定义显示列</h2>'+
+    '<div class="sub">勾选要在资产列表中显示的列，设置保存在本机浏览器；导出时按同样的列生成 CSV。</div>'+
+    '<div id="assetColsBox" class="perm-grid" style="max-height:340px;overflow:auto"></div>'+
+    '<div class="row" style="margin-top:16px"><button onclick="assetColsSave()">保存</button>'+
+    '<button class="ghost" onclick="assetColsReset()">恢复默认</button>'+
+    '<button class="ghost" onclick="assetColsClose()">取消</button></div></div></div>';
+}
+function assetOpenCols(){
+  const box=$('#assetColsBox');if(!box)return;
+  const cur=assetCols();
+  box.innerHTML=ASSET_COLS.map(c=>'<label><input type="checkbox" value="'+esc(c.k)+'"'+(cur.includes(c.k)?' checked':'')+'>'+esc(c.t)+'</label>').join('');
+  $('#assetColsModal').style.display='flex';
+}
+function assetColsClose(){const m=$('#assetColsModal');if(m)m.style.display='none'}
+function assetColsSave(){
+  const v=[...document.querySelectorAll('#assetColsBox input:checked')].map(x=>x.value);
+  if(!v.length){toast('至少选择一列');return}
+  state.assetCols=v;saveAssetCols();assetColsClose();renderAssetTable();toast('已保存 '+v.length+' 个显示列');
+}
+function assetColsReset(){state.assetCols=ASSET_COL_DEFAULT.slice();saveAssetCols();assetColsClose();renderAssetTable();toast('已恢复默认列')}
+function assetCell(d,c){
+  if(c.k==='status')return '<span class="tag t-'+(d.status==='ok'?'ok':d.status==='unknown'?'gray':'bad')+'">'+esc(c.get(d))+'</span>';
+  return esc(c.get(d));
+}
+function renderAssetTable(){
+  const box=$('#dtTable');if(!box)return;
+  const cols=ASSET_COLS.filter(c=>assetCols().includes(c.k)),arr=atDevices(),size=state.assetPageSize||50;
+  const pages=Math.max(1,Math.ceil(arr.length/size));
+  if(state.assetPage>pages)state.assetPage=pages;
+  const rows=arr.slice((state.assetPage-1)*size,state.assetPage*size);
+  box.innerHTML=rows.length?
+    '<div class="dt-table-wrap"><table><thead><tr>'+cols.map(c=>'<th>'+esc(c.t)+'</th>').join('')+'</tr></thead><tbody>'+
+      rows.map(d=>'<tr class="dt-row" onclick="assetOpen(\''+jsAttr(d.name)+'\')">'+
+        cols.map(c=>'<td'+(c.k==='name'?' class="mono"':'')+'>'+assetCell(d,c)+'</td>').join('')+'</tr>').join('')+
+      '</tbody></table></div>':'<div class="note">当前筛选下没有资产。可清除搜索或点树里的「全部资产」。</div>';
+  const pg=$('#dtPager');if(pg)pg.innerHTML='共 '+arr.length+' 台 · 第 '+state.assetPage+'/'+pages+' 页 '+
+    '<button class="sm ghost" onclick="assetPage(-1)">上一页</button><button class="sm ghost" onclick="assetPage(1)">下一页</button>';
+}
+function assetPage(d){state.assetPage=Math.max(1,(state.assetPage||1)+d);renderAssetTable()}
+function assetPageSize(v){state.assetPageSize=+v||50;state.assetPage=1;renderAssetTable()}
+function assetSearchSync(v){
+  state.assetSearch=v;state.assetPage=1;clearTimeout(window._dtT);
+  window._dtT=setTimeout(()=>{
+    renderAssetTable();renderAssetTreeBody();
+    const a=$('#dtQ'),b=$('#dtListQ');
+    if(a&&document.activeElement!==a)a.value=state.assetSearch;
+    if(b&&document.activeElement!==b)b.value=state.assetSearch;
+  },160);
+}
+function renderAssetMain(){
+  const m=$('#dtMain');if(!m)return;
+  if(state.assetMode==='detail'&&state.assetDevice){
+    const name=state.assetDevice;
+    m.innerHTML='<div class="panel"><div class="row" style="margin-bottom:14px">'+
+      '<button class="sm ghost" onclick="assetBack()">← 返回资产列表</button>'+
+      '<button class="sm ghost" onclick="assetExportOne()">导出该资产</button>'+
+      '<span style="flex:1"></span><span class="hint" style="margin:0">'+esc(name)+'</span></div>'+
+      '<div id="dtDetail"><div class="note">正在读取资产详情…</div></div></div>';
+    api('/api/device/'+encodeURIComponent(name)+'/detail').then(d=>{
+      const box=$('#dtDetail');if(!box)return;
+      if(!d.ok){box.innerHTML='<div class="note">'+esc(d.error||'读取失败')+'</div>';return}
+      box.innerHTML=assetDetailHTML(d,name);
+    });
+    return;
+  }
+  m.innerHTML='<div class="panel"><h2>资产信息</h2>'+
+    '<div class="sub">关键信息来自设备清单与 Oxidized 状态；点击任意一行或中间栏的资产打开具体详情。可自定义列并导出 CSV。</div>'+
+    '<div class="bar"><input class="search" id="dtListQ" placeholder="搜索设备名 / IP / 模型 / 分组" autocomplete="off">'+
+      '<button class="sm ghost" onclick="assetOpenCols()">⚙ 列设置</button>'+
+      '<button class="sm ghost" onclick="assetExport()">导出资产信息</button>'+
+      '<select style="width:auto;padding:5px 8px" onchange="assetPageSize(this.value)">'+
+        [25,50,100,200].map(n=>'<option value="'+n+'"'+(n===(state.assetPageSize||50)?' selected':'')+'>每页 '+n+'</option>').join('')+
+      '</select><span class="sp"></span><span id="dtPager"></span></div>'+
+    '<div id="dtTable"></div></div>';
+  const l=$('#dtListQ');l.value=state.assetSearch||'';
+  l.oninput=e=>assetSearchSync(e.target.value);
+  renderAssetTable();
+}
+function assetDetailHTML(d,sel){
+  const v=d.device||{},fb=d.first_backup||{},c=d.credential||{};
+  const verdict=fb.verdict==='passed'?'<span class="tag t-ok">首次备份验证通过</span>':
+    fb.verdict==='failed'?'<span class="tag t-bad">采集异常</span>':'<span class="tag t-warn">待首次采集 / 部分待验证</span>';
+  const checks=(fb.checks||[]).map(x=>'<tr><td>'+esc(x.label)+'</td><td>'+tagOf(x.status)+'</td><td class="mono">'+esc(x.detail)+'</td></tr>').join('');
+  const versions=(fb.versions||[]).map(x=>'<tr><td class="mono">'+esc(x.sha.slice(0,10))+'</td><td>'+esc(x.time)+'</td><td>'+esc(x.msg)+'</td></tr>').join('');
+  return '<h2 style="margin-top:0">设备详情 · '+esc(v.name)+'</h2>'+
+    '<div class="sub">汇总设备清单、账号组、Oxidized 采集状态、Git 版本与归档，判断首次备份是否真正完成</div>'+
+    '<div class="two"><div class="card"><div class="k">基本信息</div>'+
+      kv('设备名',v.name)+kv('管理 IP',v.ip)+kv('采集模型',modelName(v.model))+kv('账号组',groupName(v.group))+kv('所属分组',d.group_path)+
+    '</div><div class="card"><div class="k">备份账号（只读视图）</div>'+
+      kv('账号组',c.group||v.group)+kv('登录用户名',c.username)+kv('密码','不显示')+
+      '<div class="kv"><span>说明</span><b>凭据仍由 config 管控，页面与 API 均不返回明文</b></div>'+
+    '</div></div>'+
+    '<div class="row" style="margin-top:16px">'+
+      '<button class="sm ghost" onclick="openDiff(\''+esc(sel)+'\')">配置对比</button>'+
+      '<button class="sm ghost" onclick="state.archiveDevice=\''+esc(sel)+'\';go(\'archive\')">版本归档</button>'+
+      '<button class="sm ghost" onclick="openEdit(\''+esc(sel)+'\')">修改设备</button></div>'+
+    '<h2 style="margin-top:18px">首次备份验证 '+verdict+'</h2>'+
+    '<div class="sub">不只看 HTTP 200：综合采集队列、执行状态、Git 配置版本和归档快照判断。无配置变化时允许没有新 Git 提交。</div>'+
+    '<table><thead><tr><th>检查项</th><th>结果</th><th>依据</th></tr></thead><tbody>'+checks+'</tbody></table>'+
+    '<div class="note">最近采集：<span class="mono">'+esc(fb.last||'—')+'</span> · Git 版本 <b>'+esc(fb.version_count||0)+'</b> 个 · 归档文件 <b>'+esc((fb.archive||[]).length)+'</b> 个</div>'+
+    (versions?'<h2 style="margin-top:18px">最近 Git 版本</h2><table><thead><tr><th>提交</th><th>时间</th><th>说明</th></tr></thead><tbody>'+versions+'</tbody></table>':'');
+}
+function assetOpen(name){
+  state.assetMode='detail';state.assetDevice=name;state.detailDevice=name;
+  const h='#/detail/'+encodeURIComponent(name);
+  if(location.hash!==h)location.hash=h;else renderAssetMain();
+}
+function assetBack(){
+  state.assetMode='list';state.assetDevice=null;
+  if(location.hash!=='#/detail')location.hash='#/detail';else renderAssetMain();
+}
+/* ---- 导出（当前筛选范围 + 当前显示列，UTF-8 BOM 兼容 Excel） ---- */
+function assetCsv(arr,cols){
+  const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
+  return '\ufeff'+[cols.map(c=>q(c.t)).join(',')].concat(arr.map(d=>cols.map(c=>q(c.get(d))).join(','))).join('\r\n');
+}
+function assetDownload(csv,label){
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  const t=new Date(),p=n=>String(n).padStart(2,'0');
+  a.download=label+'-'+t.getFullYear()+p(t.getMonth()+1)+p(t.getDate())+'-'+p(t.getHours())+p(t.getMinutes())+p(t.getSeconds())+'.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function assetExport(){
+  const arr=atDevices();if(!arr.length){toast('当前筛选下没有可导出的资产');return}
+  const cols=ASSET_COLS.filter(c=>assetCols().includes(c.k));
+  assetDownload(assetCsv(arr,cols),'ncm-assets');
+  toast('已导出 '+arr.length+' 台资产 · '+cols.length+' 列');
+}
+function assetExportOne(){
+  const n=state.assetDevice,d=state.devices.find(x=>x.name===n);if(!d){toast('资产不存在');return}
+  const cols=ASSET_COLS.filter(c=>assetCols().includes(c.k));
+  assetDownload(assetCsv([d],cols),'ncm-asset');
+  toast('已导出 '+n+' 的资产信息');
+}
+/* 详情模式：把资产树展开到当前设备所属分组链并高亮该设备 */
+function assetFocusTree(){
+  const n=state.assetDevice;if(!n)return;
+  const d=state.devices.find(x=>x.name===n);if(!d)return;
+  const t=at();let cur=d.gid,guard=0;
+  while(cur&&guard<12){t.open[cur]=true;cur=(state.groups.find(g=>g.id===cur)||{}).parent;guard++}
+  if(!d.gid)t.open['']=true;
+}
+/* ---- 页面入口 ---- */
+function renderDetail(){
+  if(!state.assetCols)state.assetCols=loadAssetCols();
+  if(state.assetMode==='detail')assetFocusTree();
+  $('#view').innerHTML=
+    '<div class="detail-3col">'+
+      '<div class="dt-tree" id="dtTree">'+
+        '<div class="dt-head"><b>资产目录</b><span id="dtCount"></span></div>'+
+        '<div class="dt-tools"><input id="dtQ" placeholder="搜索资产名 / IP / 分组" autocomplete="off">'+
+          '<button class="sm ghost" onclick="atExpand(true)">展开</button>'+
+          '<button class="sm ghost" onclick="atExpand(false)">收起</button></div>'+
+        '<div class="dt-body" id="dtTreeBody"></div>'+
+        '<div class="dt-foot" id="dtFoot">点分组筛选右侧清单，点设备打开详情</div>'+
+      '</div>'+
+      '<div class="dt-main" id="dtMain"></div>'+
+    '</div>'+colsModalHTML();
+  const q=$('#dtQ');q.value=state.assetSearch||'';q.oninput=e=>assetSearchSync(e.target.value);
+  renderAssetTreeBody();renderAssetMain();
+}
+
+async function renderBootstrap(){
+  const d=await api('/api/bootstrap/templates');const list=d.templates||[];
+  const sel=state.bootstrapId||list[0]&&list[0].id;
+  state.bootstrapId=sel;
+  const opts=list.map(t=>'<option value="'+esc(t.id)+'"'+(t.id===sel?' selected':'')+'>'+esc(t.vendor+' / '+t.platform)+'</option>').join('');
+  const t=list.find(x=>x.id===sel)||{};
+  $('#view').innerHTML='<div class="panel"><h2>备份账号初始化向导</h2>'+
+    '<div class="sub">借鉴 NCM 规格书的「版本化厂商模板 + 命令预览 + 人工确认」；本系统<b>只生成命令预览</b>，不登录设备、不执行任何 CLI 命令</div>'+
+    '<div class="note"><b>安全边界</b>：模板均为 <span class="mono">reference</span>（未经真实设备验证 / 未审核），'+
+    '命令中的 <span class="mono">&lt;BACKUP_PASSWORD&gt;</span> 是占位符，页面不接收、不生成、不保存任何真实密码。'+
+    '请核对型号与版本后，由具备权限的人员在设备上人工执行，并用专用账号验证只读权限。</div>'+
+    '<div class="row"><div class="field" style="min-width:260px"><label>厂商 / 平台模板</label><select id="bsTpl" onchange="state.bootstrapId=this.value;renderBootstrap()">'+opts+'</select></div>'+
+    '<div class="field" style="min-width:220px"><label>设备型号 / 版本（可选）</label><input type="text" id="bsModel" placeholder="例如 S5570S / Comware 7"></div>'+
+    '<div class="field" style="min-width:200px"><label>自定义备份账号</label><input type="text" id="bsUser" value="oxibackuser" placeholder="默认 oxibackuser"></div>'+
+    '<button onclick="doPreview()">生成命令预览</button></div>'+
+    '<div class="note"><b>备份账号</b>：默认 <span class="mono">oxibackuser</span>，可改为现场规范账号名；'+
+    '命令预览里会自动替换账号名。密码仍用 <span class="mono">&lt;BACKUP_PASSWORD&gt;</span> 占位，页面不接收真实密码。</div>'+
+    '<div id="bsPlan"></div>'+
+    '<h2 style="margin-top:18px">模板库</h2><table><thead><tr><th>模板 ID</th><th>厂商 / 平台</th><th>版本</th><th>状态</th><th>风险</th><th>验证</th></tr></thead><tbody>'+
+    list.map(x=>'<tr><td class="mono">'+esc(x.id)+'</td><td>'+esc(x.vendor+' / '+x.platform)+'</td><td>'+esc(x.template_version)+'</td>'+
+      '<td><span class="tag t-warn">参考 / 未审核</span></td><td><span class="tag t-bad">'+esc(x.risk_level)+'</span></td><td>'+esc(x.test_status)+'</td></tr>').join('')+
+    '</tbody></table></div>';
+}
+async function doPreview(){
+  const tid=$('#bsTpl').value,model=$('#bsModel').value.trim(),user=($('#bsUser').value||'').trim()||'oxibackuser';
+  const d=await api('/api/bootstrap/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({template_id:tid,model:model,username:user})});
+  if(!d.ok){toast(d.error||'生成失败');return}
+  const p=d.plan;
+  const cmd=(p.create_commands||[]).length?'<span class="cmd">'+p.create_commands.map(esc).join('\n')+'</span>':
+    '<div class="note"><b>手动模式</b>：该厂商没有经过验证的命令模板，不生成命令。请先在真实设备或可靠模拟环境完成模板开发与审核。</div>';
+  $('#bsPlan').innerHTML='<div class="panel" style="margin-top:14px;background:#fbfcfe"><h2>初始化命令计划 · '+esc(p.template_id)+' v'+esc(p.template_version)+'</h2>'+
+    '<div class="sub">厂商 '+esc(p.vendor)+' / '+esc(p.platform)+' · 型号 '+esc(p.model)+' · 备份账号 <span class="mono">'+esc(p.username||p.default_username)+'</span></div>'+
+    '<div class="row"><span class="tag t-warn">需人工确认</span><span class="tag t-bad">禁止自动执行</span>'+
+    '<span class="tag t-gray">状态 '+esc(p.status)+'</span>'+(p.manual_mode?'<span class="tag t-warn">手动模式</span>':'')+'</div>'+
+    '<h3 style="font-size:14px;margin:14px 0 4px">账号创建命令（参考）</h3>'+cmd+
+    ((p.create_commands||[]).length?'<div class="row" style="margin-top:10px"><button class="sm ghost" onclick="copyCmds()">复制到剪贴板</button></div>':'')+
+    '<h3 style="font-size:14px;margin:14px 0 4px">验证命令</h3><span class="cmd">'+(p.validation_commands||[]).map(esc).join('\n')+'</span>'+
+    '<div class="note"><b>只读权限说明</b><br>'+esc(p.readonly_note)+'</div>'+
+    '<div class="note"><b>回滚策略</b><br>'+esc(p.rollback_note)+'</div>'+
+    '<div class="hint">模板 '+esc(p.test_status)+'。执行前请确认模板已按「开发 → 测试设备验证 → 安全审核 → 模板审核 → 发布」流程进入生产。</div></div>';
+  window._bsCmds=(p.create_commands||[]).join('\n');
+}
+function copyCmds(){const s=window._bsCmds||'';if(!s){toast('没有可复制的命令');return}
+  navigator.clipboard.writeText(s).then(()=>toast('命令已复制，请核对后人工执行')).catch(()=>toast('复制失败，请手动选择文本'));}
+async function renderStatus(){
+  const [h,s]=await Promise.all([api('/api/health'),api('/api/oxidized/status')]);
+  if(!h.ok){$('#view').innerHTML='<div class="panel"><div class="note">健康检查接口不可用</div></div>';return}
+  const c=h.components||{},st=h.collection||{};
+  const comp=Object.keys(c).map(k=>'<tr><td class="mono">'+esc(k)+'</td><td>'+(c[k].ok?'<span class="tag t-ok">正常</span>':'<span class="tag t-bad">异常</span>')+'</td><td>'+esc(c[k].detail)+'</td></tr>').join('');
+  const rows=(s.rows||[]).map(x=>'<tr><td class="mono">'+esc(x.name)+'</td><td class="mono">'+esc(x.ip)+'</td><td>'+esc(modelName(x.model))+'</td>'+
+    '<td>'+(x.in_queue?'<span class="tag t-ok">已入队</span>':'<span class="tag t-gray">未入队</span>')+'</td>'+
+    '<td>'+(x.status==='ok'?'<span class="tag t-ok">正常</span>':x.status==='bad'?'<span class="tag t-bad">失败</span>':'<span class="tag t-gray">未采集</span>')+'</td>'+
+    '<td class="mono">'+esc(x.last||'—')+'</td><td class="mono">'+esc(x.raw||'—')+'</td></tr>').join('');
+  $('#view').innerHTML='<div class="cards"><div class="card"><div class="k">设备总数</div><div class="v">'+esc(h.devices)+'</div></div>'+
+    '<div class="card ok"><div class="k">采集正常</div><div class="v">'+esc(st.ok||0)+'</div></div>'+
+    '<div class="card bad"><div class="k">采集失败</div><div class="v">'+esc(st.bad||0)+'</div></div>'+
+    '<div class="card warn"><div class="k">未采集</div><div class="v">'+esc(st.unknown||0)+'</div></div></div>'+
+    '<div class="panel"><h2>系统状态</h2><div class="sub">检查时间 '+esc(h.time)+' · 聚合 Oxidized REST、设备清单、Git 仓库、归档与审计，不只看 HTTP 200</div>'+
+    '<table><thead><tr><th>组件</th><th>状态</th><th>依据</th></tr></thead><tbody>'+comp+'</tbody></table></div>'+
+    '<div class="panel"><h2>采集队列状态</h2><div class="sub">来自 Oxidized <span class="mono">/nodes.json</span> 的真实节点状态</div>'+
+    (rows?'<table><thead><tr><th>设备名</th><th>IP</th><th>模型</th><th>队列</th><th>状态</th><th>最近采集</th><th>Oxidized 原始状态</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="note">没有设备或 Oxidized 不可达。</div>')+'</div>';
+}
+async function renderAudit(){
+  const q=$('#auditQ')?$('#auditQ').value:'';
+  const d=await api('/api/audit?limit=300&q='+encodeURIComponent(q));
+  const acts=d.actions||{};state.auditRows=d.rows||[];
+  const rows=state.auditRows.map(r=>'<tr><td class="mono">'+esc(r.ts)+'</td><td>'+esc(r.operator)+'</td>'+
+    '<td><span class="pill">'+esc(r.role)+'</span></td><td class="mono">'+esc(r.src_ip)+'</td>'+
+    '<td>'+esc(acts[r.action]||r.action)+'</td><td class="mono">'+esc(r.target)+'</td>'+
+    '<td>'+(r.result==='ok'?'<span class="tag t-ok">成功</span>':r.result==='failed'?'<span class="tag t-bad">失败</span>':'<span class="tag t-warn">'+esc(r.result)+'</span>')+'</td>'+
+    '<td class="mono">'+esc(typeof r.detail==='string'?r.detail:JSON.stringify(r.detail))+'</td></tr>').join('');
+  $('#view').innerHTML='<div class="panel"><h2>操作审计</h2>'+
+    '<div class="sub">记录账号、设备、分组、重载与模板预览等关键操作；详情强制脱敏，绝不保存明文密码 / 私钥 / 会话内容</div>'+
+    '<div class="row"><input type="text" class="search" id="auditQ" placeholder="搜索操作人 / 对象 / 动作" value="'+esc(q)+'">'+
+    '<button onclick="renderAudit()">查询</button><button class="ghost" onclick="location.href=\'/api/audit/export\'">导出 CSV</button></div>'+
+    '<div class="hint">最近 '+state.auditRows.length+' 条（最多 300 条）；导出 CSV 仅管理员可用。</div>'+
+    (rows?'<table><thead><tr><th>时间</th><th>操作人</th><th>角色</th><th>来源 IP</th><th>动作</th><th>对象</th><th>结果</th><th>详情（脱敏）</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="note">暂无审计记录。进行一次设备或账号操作后即可看到。</div>')+'</div>';
+}
+
+/* ===== 系统配置 / 告警通知 / AI 分析 ===== */
+const CH_NAMES={email:'邮件 (SMTP)',feishu:'飞书机器人',wecom:'企业微信机器人',dingtalk:'钉钉机器人',webhook:'自定义 Webhook'};
+const EV_NAMES={collect_failed:'设备采集失败',collect_recovered:'设备采集恢复',config_changed:'配置发生变更',oxidized_down:'Oxidized 服务不可达',backup_stale:'备份超期未完成',notify_test:'通知测试'};
+const RISK_NAMES={high:'高风险',medium:'中风险',low:'低风险',none:'无明显风险'};
+let cfgCache=null,cfgTab='archive',aiDevice=null,aiMode='change';
+const jstr=o=>JSON.stringify(o);
+function cfgVal(path){let o=cfgCache||{};for(const k of path.split('.')){o=(o||{})[k]}return o}
+function fld(label,path,type,opt){
+  const v=cfgVal(path);const id='cf_'+path.replace(/\./g,'_');opt=opt||'';
+  if(type==='bool')return '<label class="switch"><input type="checkbox" id="'+id+'" data-cfg="'+path+'" data-type="bool"'+(v?' checked':'')+'> '+esc(label)+'</label>';
+  if(type==='select'){const opts=opt.map(x=>'<option value="'+esc(x[0])+'"'+(String(v)===String(x[0])?' selected':'')+'>'+esc(x[1])+'</option>').join('');
+    return '<div class="field"><label>'+esc(label)+'</label><select id="'+id+'" data-cfg="'+path+'">'+opts+'</select></div>'}
+  return '<div class="field"><label>'+esc(label)+'</label><input type="'+(type==='num'?'number':'text')+'" id="'+id+'" data-cfg="'+path+'"'+(type==='num'?' data-type="num"':'')+' value="'+esc(v==null?'':v)+'" '+(opt?'placeholder="'+esc(opt)+'"':'')+'></div>';
+}
+/* 系统配置 → AI 分析：自动加载 /models，模型名称从下拉选，不需要手填 */
+function cfgModelField(){
+  const cur=cfgVal('ai.model')||'';
+  const list=state.cfgModels||[];
+  const ids=list.map(m=>(typeof m==='string'?m:m.id));
+  ((cfgCache&&cfgCache.ai&&cfgCache.ai.models)||[]).forEach(m=>{if(m&&!ids.includes(m))ids.push(m)});
+  if(cur&&!ids.includes(cur))ids.unshift(cur);
+  const opts=ids.length?ids.map(m=>'<option value="'+esc(m)+'"'+(m===cur?' selected':'')+'>'+esc(m)+'</option>').join('')
+    :'<option value="">（请先点「重新加载模型」或保存 endpoint 与 API Key）</option>';
+  return '<div class="field"><label>分析主模型（自动加载，无需手填）</label>'+
+    '<div class="row" style="margin:0"><select id="cf_ai_model" data-cfg="ai.model">'+opts+'</select>'+
+    '<button class="ghost sm" onclick="cfgLoadModels(false)">重新加载模型</button></div>'+
+    '<div class="hint" id="cfgModelHint" style="margin-top:4px">'+
+    (list.length?('接口返回 '+list.length+' 个可用模型，选择后点「保存配置」生效'):'进入本页会自动尝试加载；也可手动点击')+'</div></div>';
+}
+async function cfgLoadModels(silent){
+  const ep=document.querySelector('[data-cfg="ai.endpoint"]');
+  const key=document.querySelector('[data-cfg="ai.api_key"]');
+  const d=await post('/api/ai/models',{endpoint:ep?ep.value.trim():'',api_key:(key&&key.value!=='***')?key.value:''});
+  if(!d.ok){
+    if(!silent)toast(d.error||'加载模型失败');
+    const hint=$('#cfgModelHint');if(hint)hint.textContent=d.error||'加载失败（可先保存 endpoint 与 API Key 后重试）';
+    return false;
+  }
+  state.cfgModels=d.models||[];
+  const sel=$('#cf_ai_model');
+  if(sel){
+    const cur=sel.value,ids=state.cfgModels.map(m=>m.id||m);
+    ((cfgCache&&cfgCache.ai&&cfgCache.ai.models)||[]).forEach(m=>{if(m&&!ids.includes(m))ids.push(m)});
+    if(cur&&!ids.includes(cur))ids.unshift(cur);
+    sel.innerHTML=ids.length?ids.map(m=>'<option value="'+esc(m)+'"'+(m===cur?' selected':'')+'>'+esc(m)+'</option>').join('')
+      :'<option value="">（无可用模型）</option>';
+  }
+  const hint=$('#cfgModelHint');
+  if(hint)hint.textContent='接口 '+(d.endpoint||'')+' 返回 '+(d.total||0)+' 个模型，选择后点「保存配置」生效';
+  if(!silent)toast('已加载 '+(d.total||0)+' 个可用模型');
+  return true;
+}
+function cfgInputs(){const out={};document.querySelectorAll('[data-cfg]').forEach(el=>{
+  const p=el.dataset.cfg,parts=p.split('.');let v;
+  if(el.dataset.type==='bool')v=el.checked;
+  else if(el.dataset.type==='num')v=parseInt(el.value||'0',10);
+  else v=el.value;
+  let o=out;for(let i=0;i<parts.length-1;i++){o[parts[i]]=o[parts[i]]||{};o=o[parts[i]]}o[parts[parts.length-1]]=v;});return out}
+function cfgSection(){
+  if(cfgTab==='archive'){
+    const a=cfgCache.archive||{},r=cfgCache.retention||{};
+    return '<div class="panel"><h2>归档保留策略</h2><div class="sub">作用于 <span class="mono">/opt/oxidized-backup/data/archive</span>；归档钩子 rotate_last5.rb 与后台定时任务共用同一份配置</div>'+
+      '<div class="cfg-grid">'+
+      fld('每台设备保留份数（current + v1…vN，1~50）','archive.keep_count','num')+
+      fld('保留天数（0 = 不限天数，最多 3650）','archive.keep_days','num')+
+      fld('定时清理间隔（秒，60~86400）','archive.cleanup_interval','num')+
+      '<div style="align-self:end;padding-bottom:4px">'+fld('','archive.cleanup_on_hook','bool').replace('> ','> 配置变更钩子触发时顺带清理')+'</div>'+
+      fld('审计日志保留天数','retention.audit_days','num')+
+      fld('告警记录保留天数','retention.alert_days','num')+
+      fld('指标快照保留条数','retention.metrics_keep','num')+
+      '</div><div class="note"><b>说明</b>：份数按文件数裁剪，天数按文件 mtime 裁剪，两者同时满足；<span class="mono">current.cfg.gz</span> 作为最新快照永不因份数被删。'+
+      '归档文件是 gz 压缩的配置快照，Git 仓库仍保留完整变更历史，二者互不替代。</div>'+
+      '<button class="ghost sm" onclick="doArchiveCleanup()">立即按当前策略清理一次</button></div>';
+  }
+  if(cfgTab==='syslog'){
+    const c=cfgCache.syslog||{};
+    return '<div class="panel"><h2>Syslog 集中日志</h2><div class="sub">把操作审计、告警事件按 RFC5424 / RFC3164 外发到远端 Syslog，同时本地落盘 <span class="mono">config/logs/syslog.jsonl</span>（5 MB 轮转）</div>'+
+      '<div class="cfg-grid">'+
+      fld('','syslog.enabled','bool').replace('> ','> 启用 Syslog 外发与集中存储')+
+      fld('远端 Syslog 地址','syslog.host','text')+
+      fld('端口','syslog.port','num')+
+      fld('协议（udp / tcp / tls）','syslog.protocol','text')+
+      fld('Facility','syslog.facility','text')+
+      fld('消息格式（rfc5424 / rfc3164）','syslog.format','text')+
+      fld('应用标签','syslog.tag','text')+
+      fld('','syslog.local_store','bool').replace('> ','> 同时写入本地集中日志文件')+
+      fld('','syslog.include_audit','bool').replace('> ','> 把操作审计同步到 Syslog')+
+      fld('','syslog.include_fields','bool').replace('> ','> 附加结构化字段（JSON）')+
+      '</div><div class="row" style="margin-top:12px"><button class="ghost" onclick="doSyslogTest()">发送测试消息</button><button class="ghost" onclick="go(\'config\',\'zabbix\')">Zabbix 配置下载</button></div>'+
+      '<div class="note"><b>日志集中存储</b>：启用后所有审计、告警、FTP 备份结果都会带上事件名与级别写入本地 JSONL，可用 ELK / Loki / rsyslog 采集；远端不可达不影响主业务。</div><div id="syslogStat" class="hint"></div></div>';
+  }
+  if(cfgTab==='ftp'){
+    const c=cfgCache.ftp||{};
+    return '<div class="panel"><h2>FTP 异地备份</h2><div class="sub">把 <span class="mono">data/archive/</span> 下的配置快照按「设备/文件」目录结构上传到异地 FTP，支持 FTPS 显式 TLS、被动模式与按间隔自动执行</div>'+
+      '<div class="cfg-grid">'+
+      fld('','ftp.enabled','bool').replace('> ','> 启用定时异地备份（后台线程）')+
+      fld('FTP 服务器地址','ftp.host','text')+
+      fld('端口','ftp.port','num')+
+      fld('用户名','ftp.username','text')+
+      fld('密码（回传 *** 表示不修改）','ftp.password','text')+
+      fld('远端目录','ftp.remote_dir','text')+
+      fld('自动备份间隔（秒，最小 300）','ftp.interval','num')+
+      fld('连接超时（秒）','ftp.timeout','num')+
+      fld('','ftp.passive','bool').replace('> ','> 被动模式 PASV')+
+      fld('','ftp.tls','bool').replace('> ','> 启用 FTPS 显式 TLS')+
+      fld('','ftp.skip_existing','bool').replace('> ','> 跳过远端同名同大小文件')+
+      '</div><div class="row" style="margin-top:12px"><button class="ghost" onclick="doFtpTest()">测试连接</button><button class="ghost" onclick="doFtpRun(false)">立即备份</button><button class="ghost" onclick="doFtpRun(true)">预演（不上传）</button></div>'+
+      '<div id="ftpStat" class="hint"></div>'+
+      '<div class="note"><b>说明</b>：密码在系统配置中脱敏显示；备份状态（上传/跳过/失败数）写入 SQLite <span class="mono">kv</span> 表并可在上方查看。归档目录是唯一上传源，Git 仓库与数据库不随之外传。</div></div>';
+  }
+  if(cfgTab==='monitor'){
+    const m=cfgCache.monitor||{},z=cfgCache.zabbix||{};
+    return '<div class="panel"><h2>备份监控与巡检</h2><div class="sub">后台线程按间隔巡检采集状态、配置变更与归档，产生告警并通知</div>'+
+      '<div class="cfg-grid">'+
+      fld('','monitor.enabled','bool').replace('> ','> 启用后台监控')+
+      fld('轮询间隔（秒，30~86400）','monitor.interval','num')+
+      fld('备份超期阈值（小时）','monitor.stale_hours','num')+
+      fld('同事件告警抑制窗口（分钟）','monitor.dedup_minutes','num')+
+      fld('免打扰开始（HH:MM，留空关闭）','monitor.quiet_start','text','例如 22:00')+
+      fld('免打扰结束（HH:MM）','monitor.quiet_end','text','例如 08:00')+
+      fld('','zabbix.enabled','bool').replace('> ','> 启用 Zabbix 只读监控接口')+
+      fld('','zabbix.allow_loopback','bool').replace('> ','> 允许本机免令牌访问')+
+      fld('Zabbix 监控令牌（写 *** 表示不修改）','zabbix.token','text')+
+      '</div><div class="row" style="margin-top:12px"><button class="ghost sm" onclick="doMonitorRun()">立即执行一轮巡检</button></div>'+
+      '<div class="note">Zabbix 侧使用 <span class="mono">/api/monitor/metrics</span>、<span class="mono">/api/monitor/discovery</span>、<span class="mono">/api/monitor/device?name=</span>，'+
+      '通过 agent UserParameter 采集，模板与触发器见部署教程。</div></div>';
+  }
+  if(cfgTab==='notify'){
+    const n=cfgCache.notify||{},chs=n.channels||{};
+    let h='<div class="panel"><h2>告警与通知</h2><div class="sub">支持邮件、飞书、企业微信、钉钉、自定义 Webhook；密钥写入后以 *** 显示</div>'+
+      '<div class="row">'+fld('','notify.enabled','bool').replace('> ','> 启用通知')+'</div>'+
+      '<div class="field"><label>订阅的事件（至少选一项）</label><div class="row" style="margin:0">'+
+      Object.keys(EV_NAMES).filter(k=>k!=='notify_test').map(k=>'<label class="switch"><input type="checkbox" data-ev="'+k+'"'+((n.events||[]).includes(k)?' checked':'')+'> '+esc(EV_NAMES[k])+'</label>').join('')+'</div></div>'+
+      '<div class="row" style="margin-top:14px"><button class="ghost sm" onclick="doTestNotify()">发送测试通知</button><span class="hint" style="margin:0">会强制发送，不受免打扰与去重影响</span></div></div>';
+    const fields={
+      email:[['host','SMTP 主机'],['port','端口'],['username','用户名'],['password','密码'],['from','发件人'],['to','收件人（逗号分隔）']],
+      feishu:[['webhook','飞书机器人 Webhook'],['secret','签名密钥（可选）']],
+      wecom:[['webhook','企业微信机器人 Webhook'],['mentioned_list','@成员（可选）']],
+      dingtalk:[['webhook','钉钉机器人 Webhook'],['secret','加签密钥（可选）']],
+      webhook:[['url','自定义 URL'],['token','X-NCM-Token（可选）']]
+    };
+    for(const k of Object.keys(CH_NAMES)){
+      const c=chs[k]||{};
+      h+='<div class="panel"><h2>'+esc(CH_NAMES[k])+'</h2><div class="sub">'+fld('','notify.channels.'+k+'.enabled','bool').replace('> ','> 启用该渠道')+'</div><div class="cfg-grid">'+
+        fields[k].map(f=>fld(f[1],'notify.channels.'+k+'.'+f[0],f[0]==='port'?'num':'text','')).join('')+
+        (k==='email'?fld('','notify.channels.email.ssl','bool').replace('> ','> 使用 SSL（465）'):'')+
+        '</div></div>';
+    }
+    return h;
+  }
+  if(cfgTab==='ai'){
+    const a=cfgCache.ai||{};
+    return '<div class="panel"><h2>AI 配置分析</h2><div class="sub">内置离线规则引擎始终可用；配置 OpenAI 兼容接口后可叠加大模型结论</div>'+
+      '<div class="cfg-grid">'+
+      fld('','ai.enabled','bool').replace('> ','> 启用大模型分析（需填 endpoint 与 api_key）')+
+      fld('','ai.auto_analyze','bool').replace('> ','> 检测到配置变更时自动分析')+
+      fld('OpenAI 兼容 endpoint','ai.endpoint','text','例如 https://api.example.com/v1')+
+      fld('API Key（写 *** 表示不修改）','ai.api_key','text')+
+      cfgModelField()+
+      fld('最大输入字符数','ai.max_chars','num')+
+      fld('请求超时（秒）','ai.timeout','num')+
+      '</div><div class="note"><b>降级设计</b>：本机无法访问境外大模型接口，或 endpoint / key 未配置时，'+
+      '自动使用内置规则引擎（接口/ACL/路由/VLAN/AAA/NTP/日志/SNMP/弱口令等 13 类模式）给出确定性结论，'+
+      '结果标记 <span class="mono">engine=local</span>，功能不中断。分析结果缓存于 SQLite，不重复消耗 token。</div></div>';
+  }
+  if(cfgTab==='zabbix')return zabbixConfigSection();
+  if(cfgTab==='db'){
+    return '<div class="panel"><h2>数据存储与容量</h2><div class="sub" id="dbStat">读取中…</div>'+
+      '<div class="note"><b>选型结论</b>：配置版本继续由 <b>Git 裸仓库</b> 保存（天然带 diff，'+
+      '是版本控制的正确工具）；设备清单 <span class="mono">router.db</span> 是 Oxidized 强制要求的 CSV，不能换。'+
+      '真正会无限增长的是审计 / 告警 / AI 报告 / 指标，这些已迁移到 <b>SQLite（WAL）</b> 并建立索引，'+
+      '单文件、零进程、无需账号，随镜像用 Python 标准库即可读写。</div>'+
+      '<div id="storageDocs"></div>'+
+      '<div class="row" style="margin-top:14px"><button onclick="doDbBackup()">备份平台数据（下载 ZIP）</button>'+
+      '<button class="ghost" onclick="document.getElementById(\'dbRestoreFile\').click()">从备份恢复</button>'+
+      '<input type="file" id="dbRestoreFile" accept=".zip" style="display:none" onchange="doDbRestoreFile(this)"></div>'+
+      '<div class="note"><b>备份内容</b>：ncm.db 一致性快照 + router.db / 分组 / 角色 / 系统配置 / 账号冷备。'+
+      '恢复前会自动把当前数据库另存为 <span class="mono">ncm.db.bak-时间戳</span>，恢复后建议刷新页面重新登录。'+
+      'Git 配置仓库与归档目录不在包内，请另行用 FTP 异地备份或目录级备份保护。</div>'+
+      '<div class="hint" id="dbRestoreMsg"></div>'+
+      '<button class="ghost sm" onclick="renderConfig()">刷新统计</button></div>';
+  }
+  return '';
+}
+async function renderConfig(){
+  const d=await api('/api/system/config');
+  if(!d.ok){$('#view').innerHTML='<div class="panel"><div class="note">'+esc(d.error||'读取配置失败')+'</div></div>';return}
+  cfgCache=d.config;
+  const tabs=[['archive','归档保留'],['monitor','监控与巡检'],['zabbix','Zabbix 监控'],['notify','通知渠道'],['ai','AI 分析'],['syslog','Syslog 日志'],['ftp','FTP 异地备份'],['db','数据存储']];
+  $('#view').innerHTML='<div class="panel"><h2>系统配置</h2><div class="sub">所有可调参数统一在此页维护，主存储为 SQLite <span class="mono">ncm.db</span> 的 kv 表，同名 JSON 文件为冷备镜像（600），修改后立即生效、无需重启</div>'+
+    '<div class="sec-tabs">'+tabs.map(t=>'<button class="'+(cfgTab===t[0]?'on':'')+'" onclick="go(\'config\',\''+t[0]+'\')">'+esc(t[1])+'</button>').join('')+'</div>'+
+    '<div class="row"><button onclick="saveConfig()">保存配置</button><span class="hint" style="margin:0">仅管理员可保存；密钥字段保留 *** 即不修改</span></div></div>'+
+    cfgSection()+
+    '<div class="panel"><h2>运行时信息</h2><div class="two"><div>'+
+      kv('管理程序版本',d.version||'—')+kv('数据库',(d.db&&d.db.engine)||'—')+kv('数据库文件',(d.db&&d.db.path)||'—')+
+      kv('审计记录',(d.db&&d.db.tables&&d.db.tables.audit)||0)+kv('告警记录',(d.db&&d.db.tables&&d.db.tables.alerts)||0)+
+      kv('AI 报告',(d.db&&d.db.tables&&d.db.tables.ai_analysis)||0)+
+    '</div><div>'+kv('配置版本',cfgCache.version||1)+kv('归档份数',cfgVal('archive.keep_count'))+
+      kv('归档天数',cfgVal('archive.keep_days')||'不限')+kv('监控间隔',cfgVal('monitor.interval')+' s')+
+      kv('通知开关',cfgVal('notify.enabled')?'启用':'关闭')+kv('大模型',cfgVal('ai.enabled')?'启用':'关闭（规则引擎）')+
+    '</div></div></div>';
+  if(cfgTab==='syslog'){const b=await api('/api/system/syslog/stats?limit=5');
+    if(b.ok&&$('#syslogStat'))$('#syslogStat').textContent='本地集中日志：'+b.total+' 条 / '+(b.size/1024).toFixed(1)+' KB · 最近：'+(b.rows[0]?b.rows[0].ts+' '+b.rows[0].event:'无');}
+  if(cfgTab==='ftp'){const b=await api('/api/system/ftp/status');
+    if(b.ok&&$('#ftpStat')){const x=b.state||{};$('#ftpStat').textContent=x.finished?('上次备份 '+x.finished+'：上传 '+x.uploaded+' / 跳过 '+x.skipped+' / 失败 '+x.failed+'，耗时 '+x.duration+'s -> '+x.server):'尚未执行过异地备份';}}
+  if(cfgTab==='db'){const [b,st]=await Promise.all([api('/api/system/db'),api('/api/system/storage')]);
+    if(b.ok){const s=b.stats;
+      $('#dbStat').textContent='SQLite '+s.tables.audit+' 条审计 / '+s.tables.alerts+' 条告警 / '+s.tables.ai_analysis+' 份 AI 报告 / '+s.tables.metrics+' 条指标 / '+s.tables.users+' 个账号，文件 '+(s.size_bytes/1024).toFixed(1)+' KB，WAL '+(s.wal?'开启':'关闭');}
+    if(st.ok&&$('#storageDocs')){$('#storageDocs').innerHTML=Object.entries(st.documents||{}).map(([k,v])=>kv(k,v.in_db?'已入库 '+(v.bytes/1024).toFixed(1)+' KB':'文件冷备')).join('');}
+  }
+  if(cfgTab==='zabbix')loadZbxSection();
+  if(cfgTab==='ai')cfgLoadModels(true);
+}
+async function saveConfig(){
+  const patch=cfgInputs();
+  if(cfgTab==='notify'){patch.notify=patch.notify||{};patch.notify.events=[...document.querySelectorAll('[data-ev]')].filter(x=>x.checked).map(x=>x.dataset.ev)}
+  const d=await put('/api/system/config',{config:patch});
+  if(d.ok){toast('系统配置已保存（v'+(d.config.version||'')+'）');cfgCache=d.config;renderConfig()}
+  else{toast(d.error||'保存失败')}
+}
+async function doTestNotify(){
+  await saveConfig();const d=await post('/api/system/config/test-notify',{});
+  const r=d.result||{},rs=(r.results||[]).map(x=>x.channel+': '+(x.ok?'成功':'失败')+' '+(x.detail||'')).join(' | ');
+  toast('测试通知：'+(r.sent||0)+' 个渠道成功 · '+(rs||'无结果'));
+}
+async function doMonitorRun(){const d=await post('/api/monitor/run',{});
+  toast(d.ok?'巡检完成：触发 '+((d.snapshot||{}).fired||0)+' 个事件，清理归档 '+((d.snapshot||{}).archived_removed||0)+' 个文件':(d.error||'执行失败'))}
+async function doArchiveCleanup(){const d=await post('/api/archive/cleanup',{});toast(d.ok?'已清理 '+d.removed+' 个归档文件':(d.error||'失败'))}
+
+async function renderAlerts(){
+  const d=await api('/api/system/alerts?limit=200');const ev=d.events||{};
+  const rows=(d.rows||[]).map(r=>{
+    const ch=(r.channels||[]).map(c=>'<span class="tag '+(c.ok?'t-ok':'t-gray')+'">'+esc(c.channel)+(c.ok?' ✓':' ✗')+'</span>').join(' ');
+    return '<tr><td class="mono">'+esc(r.ts)+'</td><td>'+(r.level==='critical'||r.level==='high'?'<span class="tag t-bad">'+esc(r.level)+'</span>':r.level==='warning'?'<span class="tag t-warn">警告</span>':'<span class="tag t-gray">'+esc(r.level)+'</span>')+'</td>'+
+      '<td>'+esc(ev[r.event]||r.event)+'</td><td class="mono">'+esc(r.target)+'</td>'+
+      '<td>'+esc(r.title)+'<div class="hint" style="white-space:pre-wrap;margin:2px 0">'+esc((r.message||'').slice(0,300))+'</div></td>'+
+      '<td>'+esc(r.sent)+'</td><td>'+ch+'</td></tr>'}).join('');
+  $('#view').innerHTML='<div class="panel"><h2>告警通知</h2><div class="sub">监控线程自动巡检产生的事件与投递结果；渠道、订阅事件、免打扰与去重窗口在「系统配置」中调整</div>'+
+    '<div class="row"><button class="ghost sm" onclick="doTestNotify()">发送测试通知</button><button class="ghost sm" onclick="doMonitorRun()">立即巡检</button>'+
+    '<button class="ghost sm" onclick="go(\'config\');cfgTab=\'notify\';renderConfig()">配置通知渠道</button></div>'+
+    '<div class="hint">最近 '+(d.rows||[]).length+' 条（最多 200 条）。</div>'+
+    (rows?'<table><thead><tr><th>时间</th><th>级别</th><th>事件</th><th>对象</th><th>内容</th><th>送达</th><th>渠道结果</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="note">暂无告警事件。可在上方手动执行一轮巡检，或开启监控后等待自动触发。</div>')+'</div>';
+}
+
+function aiResult(a){
+  const risk=a.risk||'none';
+  const fs=(a.findings||[]).map(f=>'<div class="finding '+esc(f.severity||'low')+'"><b>'+esc(f.category||'线索')+' · '+esc(f.severity||'low')+'</b>'+
+    (f.direction?' <span class="pill">'+esc(f.direction)+'</span>':'')+
+    '<div class="mono" style="font-size:12px;margin-top:4px">'+esc((f.line||'').slice(0,220))+'</div>'+
+    '<p>'+esc(f.advice||'')+'</p></div>').join('');
+  const cp=(a.compliance||[]).map(c=>'<span class="tag '+(c.ok?'t-ok':'t-warn')+'" style="margin:0 6px 6px 0">'+esc(c.item)+'：'+(c.ok?'通过':esc(c.detail))+'</span>').join('');
+  const st=a.stats||{};
+  return '<div class="panel" style="margin-top:16px"><h2>分析报告 · '+esc(a.name||'')+' <span class="tag risk-'+esc(risk)+'">'+esc(RISK_NAMES[risk]||risk)+'</span></h2>'+
+    '<div class="sub">'+esc(a.ts||'')+' · 引擎 <span class="mono">'+esc(a.engine||'local')+'</span> · 模式 '+esc(a.mode||'')+
+    (a.cached?' <span class="pill">缓存命中</span>':'')+(a.degraded?' <span class="tag t-warn">大模型不可用，已降级为规则引擎</span>':'')+'</div>'+
+    '<div class="note"><b>结论</b><br>'+esc(a.summary||'')+'</div>'+
+    '<div class="cards" style="grid-template-columns:repeat(4,1fr);margin:14px 0">'+
+    '<div class="card"><div class="k">新增行</div><div class="v">'+esc(st.adds||0)+'</div></div>'+
+    '<div class="card"><div class="k">删除行</div><div class="v">'+esc(st.dels||0)+'</div></div>'+
+    '<div class="card"><div class="k">风险线索</div><div class="v">'+esc(a.findings_total!==undefined?a.findings_total:(a.findings||[]).length)+'</div></div>'+
+    '<div class="card"><div class="k">配置行数</div><div class="v">'+esc(st.lines||0)+'</div></div></div>'+
+    (a.llm?'<div class="note"><b>大模型补充（'+esc(a.llm.model||'')+'）</b><br>'+esc(a.llm.summary||'')+'</div>':'')+
+    ((a.compliance||[]).length?'<h3 style="font-size:14px">合规检查</h3><div>'+cp+'</div>':'')+
+    '<h3 style="font-size:14px;margin-top:16px">风险线索</h3>'+(fs||'<div class="note">规则引擎未检出已知高风险模式。</div>')+
+    '<h3 style="font-size:14px;margin-top:16px">处置建议</h3><ul>'+(a.recommendations||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>';
+}
+
+/* ===== 3. Zabbix 配置页（并入系统配置）：平台直接对外提供监控数据 ===== */
+function zabbixConfigSection(){
+  const z=(cfgCache&&cfgCache.zabbix)||{};
+  return '<div class="panel"><h2>Zabbix 监控（平台数据面）</h2>'+
+   '<div class="sub">启用后由 NCM 平台按 Zabbix 需要的数据格式直接对外提供指标 / 自动发现 / 单设备状态，'+
+   'Zabbix 端<b>只需导入模板</b>，不需要在 Zabbix 服务器部署脚本或 UserParameter</div>'+
+   '<div class="note"><b>使用顺序</b>：① 点「启用 Zabbix 监控」生成令牌；② 下载 HTTP 数据面模板；'+
+   '③ 在 Zabbix 前端「配置 → 模板 → 导入」，或点「直接导入到 Zabbix」；④ 把模板关联到主机，'+
+   '确认宏 <span class="mono">{$NCM.URL}</span> / <span class="mono">{$NCM.TOKEN}</span> 与下方一致。</div>'+
+   '<div class="row"><button onclick="doZbxEnable(false)">启用 Zabbix 监控</button>'+
+   '<button class="ghost" onclick="doZbxEnable(true)">启用并导入模板到 Zabbix</button>'+
+   '<a href="/api/zabbix/http-template"><button class="ghost">下载 HTTP 模板</button></a>'+
+   '<button class="ghost" onclick="doZbxImport()">直接导入到 Zabbix</button>'+
+   '<button class="ghost" onclick="loadZbxSection()">刷新</button></div>'+
+   '<div id="zbxEnableOut"></div>'+
+   '<div class="cfg-grid" style="margin-top:14px">'+
+     fld('','zabbix.enabled','bool').replace('> ','> 启用平台监控数据接口')+
+     fld('','zabbix.allow_loopback','bool').replace('> ','> 允许本机免令牌访问')+
+     fld('监控令牌（写 *** 表示不修改）','zabbix.token','text')+
+     fld('Zabbix API 地址','zabbix.api_url','text')+
+   '</div>'+
+   '<div class="row"><button class="sm" onclick="saveConfig()">保存 Zabbix 参数</button></div>'+
+   '<div id="zbxState" class="hint" style="margin-top:10px">读取中…</div></div>'+
+   '<div class="panel"><h2>平台数据端点（Zabbix HTTP agent 直接消费）</h2>'+
+   '<div class="sub">令牌放查询参数 <span class="mono">token=</span> 或请求头 <span class="mono">X-NCM-Token</span></div>'+
+   '<table><thead><tr><th>端点</th><th>返回格式</th><th>用途</th></tr></thead><tbody>'+
+   [['/api/zabbix/data?kind=metrics','JSON（指标主项）','HTTP agent 主项 + JSONPath 依赖监控项'],
+    ['/api/zabbix/data?kind=discovery','LLD JSON（{ 井号DEVNAME } 等宏）','自动发现规则'],
+    ['/api/zabbix/data?kind=device&name=设备名','0/1/2 纯文本','设备采集状态原型'],
+    ['/api/zabbix/data?kind=ping','1','平台可用性']]
+    .map(x=>'<tr><td class="mono">'+esc(x[0])+'</td><td>'+esc(x[1]).replace('{ 井号DEVNAME }','{'+'#DEVNAME}')+'</td><td>'+esc(x[2])+'</td></tr>').join('')+
+   '</tbody></table>'+
+   '<div class="note"><b>兼容旧方案</b>：宿主机上的 <span class="mono">zabbix_ncm.py</span> + UserParameter 仍可用，'+
+   '对应的 <span class="mono">NCM-Backup-Monitor</span> 模板与 5 个配置脚本可在下方下载。</div>'+
+   '<div id="zbxFiles"></div></div>';
+}
+async function doZbxEnable(autoImport){
+  const d=await post('/api/zabbix/enable',{auto_import:!!autoImport});
+  if(!d.ok){toast(d.error||'启用失败');return}
+  await api('/api/system/config').then(x=>{if(x.ok)cfgCache=x.config});
+  $('#zbxEnableOut').innerHTML='<div class="note"><b>已启用</b>：令牌 <span class="mono">'+esc(d.token)+'</span><br>'+
+    'Zabbix 宏：<span class="mono">{$NCM.URL}</span> = <span class="mono">'+esc(d.base_url)+'</span>，'+
+    '<span class="mono">{$NCM.TOKEN}</span> = <span class="mono">'+esc(d.token)+'</span>'+
+    (d.import?'<br>模板导入：'+(d.import.ok?'成功（'+esc(d.import.template||'')+'）':'失败 '+esc(d.import.error||'')):'')+'</div>';
+  toast(autoImport?(d.import&&d.import.ok?'已启用并导入模板':'已启用，模板导入未成功可手动下载'):'Zabbix 监控已启用');
+  loadZbxSection();
+}
+async function doZbxImport(){
+  const d=await post('/api/zabbix/import',{});
+  toast(d.ok?'模板已导入 Zabbix：'+(d.template||''):(d.error||'导入失败')+'；可下载模板手动导入');
+}
+async function loadZbxSection(){
+  const [f,st]=await Promise.all([api('/api/zabbix/files'),api('/api/zabbix/status')]);
+  const el=$('#zbxState');
+  if(el)el.textContent='Zabbix API '+(st.ok?esc(st.version):'不可达 '+esc(st.error||''))+
+    ' · 现有模板 '+esc(st.template||'未找到')+' · 监控项 '+(st.items||0)+' 个 · 主机关联 '+(st.host_linked?'已关联':'未关联');
+  const box=$('#zbxFiles');
+  if(box)box.innerHTML=(f.files||[]).map(x=>'<div class="file-dl"><div class="fi"><b>'+esc(x.label)+'</b>'+
+    '<p>'+esc(x.note)+' · '+(x.exists?(x.size+' B'):'<span class="imp-fail">文件缺失</span>')+'</p></div>'+
+    (x.exists?'<a href="/api/zabbix/download/'+encodeURIComponent(x.key)+'"><button class="sm ghost">下载</button></a>':'')+'</div>').join('');
+}
+/* 保留旧入口：访问 #/zabbix 时跳到系统配置的 Zabbix 页签 */
+function renderZabbix(){go('config','zabbix')}
+
+/* ===== 7. 数据存储备份 / 恢复 ===== */
+function doDbBackup(){
+  const a=document.createElement('a');a.href='/api/system/db/backup';a.download='';document.body.appendChild(a);a.click();a.remove();
+  toast('已开始下载平台数据备份，请妥善保管');
+}
+function doDbRestoreFile(input){
+  const f=input.files&&input.files[0];if(!f)return;
+  if(!confirm('确认用「'+f.name+'」恢复平台数据？当前数据库会先自动另存为 .bak 文件，账号与配置将被覆盖。')){input.value='';return}
+  const rd=new FileReader();
+  rd.onload=async()=>{
+    const b64=String(rd.result||'').split(',')[1]||'';
+    const msg=$('#dbRestoreMsg');if(msg)msg.textContent='正在恢复…';
+    const d=await post('/api/system/db/restore',{content_b64:b64});
+    if(msg)msg.textContent=d.ok?(d.message+'（原库备份 '+esc(d.backup)+'）'):('恢复失败：'+esc(d.error||''));
+    toast(d.ok?'恢复完成':(d.error||'恢复失败'));
+    input.value='';
+    if(d.ok)setTimeout(()=>location.reload(),1500);
+  };
+  rd.readAsDataURL(f);
+}
+
+/* ===== 5. AI 模型自动加载与勾选添加 ===== */
+async function loadAiModels(){
+  const d=await post('/api/ai/models',{});
+  if(!d.ok){toast(d.error||'加载模型失败');$('#aiModelOut').innerHTML='<div class="note">'+esc(d.error||'加载失败')+'</div>';return}
+  state.aiModels=d.models||[];
+  if(d.selected&&d.selected.length)state.aiModelsSel=d.selected;
+  const box=$('#aiModelOut');
+  if(!box)return;
+  box.innerHTML='<div class="sub">接口 '+esc(d.endpoint||'')+' 返回 '+d.total+' 个可用模型，勾选后点「添加所选模型」</div>'+
+    (state.aiModels.length?'<div class="perm-grid" style="margin:10px 0">'+state.aiModels.map((m,i)=>
+      '<label><input type="checkbox" data-aimodel="'+esc(m.id)+'" '+(state.aiModelsSel.includes(m.id)?'checked':'')+'>'+esc(m.id)+'</label>').join('')+'</div>':'<div class="note">没有返回模型</div>')+
+    '<div class="row"><button class="sm" onclick="saveAiModels()">添加所选模型</button>'+
+    '<button class="sm ghost" onclick="clearAiModels()">清空已选</button></div>';
+}
+function saveAiModels(){
+  const picked=[...document.querySelectorAll('[data-aimodel]')].filter(x=>x.checked).map(x=>x.dataset.aimodel);
+  state.aiModelsSel=picked;
+  put('/api/ai/models',{models:picked,primary:state.aiModelPrimary||picked[0]||''}).then(d=>{
+    toast(d.ok?('已保存 '+picked.length+' 个模型'):(d.error||'保存失败'));
+    if(d.ok){state.aiModelPrimary=d.primary||'';renderAI();}
+  });
+}
+function clearAiModels(){state.aiModelsSel=[];state.aiModelPrimary='';put('/api/ai/models',{models:[],primary:''}).then(()=>renderAI())}
+function aiModelBar(){
+  const sel=state.aiModelsSel||[];
+  return '<div class="row"><span class="hint" style="margin:0">已添加模型：</span>'+
+    (sel.length?sel.map(m=>'<span class="tag '+(m===state.aiModelPrimary?'t-ok':'t-gray')+'" style="cursor:pointer" onclick="state.aiModelPrimary=\''+esc(m)+'\';renderAI()">'+esc(m)+'</span>').join(' '):'<span class="tag t-warn">未添加（使用规则引擎或系统配置中的主模型）</span>')+
+    '<button class="sm ghost" onclick="loadAiModels()">加载可用模型</button>'+
+    (sel.length?'<select id="aiModelSel" onchange="state.aiModelPrimary=this.value">'+sel.map(m=>'<option'+(m===state.aiModelPrimary?' selected':'')+'>'+esc(m)+'</option>').join('')+'</select>':'')+
+    '</div><div id="aiModelOut"></div>';
+}
+
+async function renderAI(){
+  const names=scopedNames();const sel=aiDevice||names[0];
+  if(!state.aiModelsSel.length){const c=await api('/api/system/config');if(c.ok){state.aiModelsSel=(c.config.ai||{}).models||[];state.aiModelPrimary=(c.config.ai||{}).model||''}}
+  const h=await api('/api/ai/history');
+  const hist=(h.rows||[]).map(r=>'<tr><td class="mono">'+esc(r.ts)+'</td><td>'+esc(r.name)+'</td>'+
+    '<td>'+esc(r.mode==='change'?'变更分析':'配置体检')+'</td><td>'+esc(r.engine)+'</td>'+
+    '<td><span class="tag risk-'+esc(r.risk)+'">'+esc(RISK_NAMES[r.risk]||r.risk)+'</span></td>'+
+    '<td>'+esc((r.summary||'').slice(0,120))+'</td><td><button class="sm ghost" onclick="loadAIReport('+r.id+')">查看</button></td></tr>').join('');
+  $('#view').innerHTML='<div class="panel"><h2>AI 配置与变更分析</h2>'+
+    '<div class="sub">对 Git 里最新两个版本的差异（或当前配置全文）做风险分级、合规检查与处置建议；'+
+    '内置离线规则引擎 + 可选 OpenAI 兼容大模型</div>'+
+    '<div class="note"><b>边界</b>：分析只读 Git 配置，不登录设备、不改配置；大模型接口未配置或不可达时自动降级为规则引擎。'+
+    '配置内容仅发送给你在「系统配置 → AI 分析」里填写的 endpoint。</div>'+
+    '<div class="panel" style="margin-bottom:14px"><h2>模型管理</h2><div class="sub">从 OpenAI 兼容接口的 <span class="mono">/models</span> 自动加载可用模型，勾选添加后可在分析时切换；未配置接口时仍用内置离线规则引擎</div>'+aiModelBar()+'</div>'+
+    (sel?'<div class="row"><div class="field" style="min-width:300px"><label>选择设备</label>'+pickerHTML('ai')+'</div>'+
+      '<div class="field" style="min-width:170px"><label>分析模式</label><select id="aiMode"><option value="change"'+(aiMode==='change'?' selected':'')+'>最新变更分析</option><option value="config"'+(aiMode==='config'?' selected':'')+'>当前配置体检</option></select></div>'+
+      '<button onclick="doAnalyze()">开始分析</button></div>':'<div class="note">还没有设备。</div>')+
+    '<div id="aiOut"></div></div>'+
+    '<div class="panel"><h2>历史报告</h2><div class="sub">结果缓存于 SQLite，同一设备同一版本不会重复消耗 token</div>'+
+    (hist?'<table><thead><tr><th>时间</th><th>设备</th><th>模式</th><th>引擎</th><th>风险</th><th>结论</th><th></th></tr></thead><tbody>'+hist+'</tbody></table>':'<div class="note">暂无分析报告。</div>')+'</div>';
+}
+async function doAnalyze(){
+  aiDevice=aiDevice||scopedNames()[0];aiMode=$('#aiMode').value;
+  $('#aiOut').innerHTML='<div class="note">正在分析…</div>';
+  const d=await post('/api/ai/analyze',{name:aiDevice,mode:aiMode,model:state.aiModelPrimary||''});
+  if(!d.ok){$('#aiOut').innerHTML='<div class="note">'+esc(d.error||'分析失败')+'</div>';return}
+  $('#aiOut').innerHTML=aiResult(d);
+}
+async function loadAIReport(id){const d=await api('/api/ai/report/'+id);
+  if(d.ok){go('ai');setTimeout(()=>{const el=$('#aiOut');if(el)el.innerHTML=aiResult(d);window.scrollTo(0,0)},120)}}
+
+loadMe().then(()=>{applyHash();return loadDevices()});
+
+/* v1.2.3：中间栏资产目录树已移除；保留 treeGids 供资产选择器按分组筛选 */
+function treeGids(gid){
+  const out=[gid],by={};state.groups.forEach(n=>by[n.id]=n);
+  let guard=0;for(let i=0;i<out.length&&guard<500;guard++,i++){
+    state.groups.forEach(n=>{if((n.parent||'')===out[i]&&!out.includes(n.id))out.push(n.id)});
+  }
+  return out;
+}
+
+/* ===== 统一资产选择器：搜索 / 分组筛选 / 分页 / 键盘（应对大量资产） ===== */
+const PK_PAGE_SIZE=50;
+const PICKERS={
+  edit:{get:()=>state.editDevice||scopedNames()[0],set:n=>openEdit(n)},
+  diff:{get:()=>state.diffDevice||scopedNames()[0],set:n=>openDiff(n)},
+  archive:{get:()=>state.archiveDevice||scopedNames()[0],set:n=>{state.archiveDevice=n;renderArchive()}},
+  detail:{get:()=>state.detailDevice||scopedNames()[0],set:n=>assetOpen(n)},
+  ai:{get:()=>aiDevice||scopedNames()[0],set:n=>{aiDevice=n;renderAI()}},
+  clone:{get:()=>state.cloneSrc||scopedNames()[0],set:n=>{const e=$('#cl_src');if(e)e.value=n;state.cloneSrc=n;cloneSrcChanged();const b=$('#cl_src_btn');if(b)b.innerHTML=pickerHTML('clone')}}
+};
+function pickerHTML(key){
+  const cur=PICKERS[key].get()||'',d=state.devices.find(x=>x.name===cur);
+  return '<div class="pk-trigger" onclick="openAssetPicker(\''+key+'\')" title="点击打开资产选择器，可搜索 / 按分组筛选">'+
+    '<div class="pk-txt"><b>'+esc(cur||'请选择设备')+'</b><span>'+
+    esc(d?(d.ip+' · '+(groupPathOf(d.gid)||'未分组')):'可按名称 / IP / 分组搜索，支持 ↑↓ 与回车')+'</span></div>'+
+    '<span class="pk-btn">🔍 选择资产</span></div>';
+}
+function openAssetPicker(key){
+  const p=PICKERS[key];if(!p)return;
+  state.picker={key:key,q:'',gid:null,page:1,cur:p.get()||'',hi:0};
+  $('#assetPickerModal').style.display='flex';
+  const el=$('#pkSearch');el.value='';
+  if(!el.dataset.bound){el.dataset.bound='1';
+    el.oninput=e=>{state.picker.q=e.target.value;state.picker.page=1;state.picker.hi=0;renderPicker()};
+    el.onkeydown=pkKey;}
+  renderPicker();setTimeout(()=>el.focus(),0);
+}
+function pkClose(){const m=$('#assetPickerModal');if(m)m.style.display='none';state.picker=null}
+function pkSetGroup(gid){state.picker.gid=gid;state.picker.page=1;state.picker.hi=0;renderPicker()}
+function pkData(){
+  const p=state.picker;if(!p)return [];
+  let arr=scopedDevices();
+  if(p.gid){const ids=treeGids(p.gid);arr=arr.filter(d=>ids.includes(d.gid||''))}
+  const q=(p.q||'').trim().toLowerCase();
+  if(q)arr=arr.filter(d=>[d.name,d.ip,d.model,d.group,groupPathOf(d.gid)].some(v=>String(v||'').toLowerCase().includes(q)));
+  return arr.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'zh'));
+}
+function renderPicker(){
+  const p=state.picker;if(!p)return;
+  const arr=pkData(),pages=Math.max(1,Math.ceil(arr.length/PK_PAGE_SIZE));
+  if(p.page>pages)p.page=pages;
+  const rows=arr.slice((p.page-1)*PK_PAGE_SIZE,p.page*PK_PAGE_SIZE);
+  if(p.hi>=rows.length)p.hi=Math.max(0,rows.length-1);
+  let g='<div class="pk-g'+(p.gid?'':' on')+'" onclick="pkSetGroup(null)"><span class="tn">▣ 全部资产（当前作用域）</span><span class="tc">'+scopedDevices().length+'</span></div>';
+  flatGroups().forEach(x=>{g+='<div class="pk-g'+(p.gid===x.id?' on':'')+'" style="padding-left:'+(9+x.depth*13)+'px" onclick="pkSetGroup(\''+jsAttr(x.id)+'\')">'+
+    '<span class="tn">'+esc(x.name)+'</span><span class="tc">'+groupTotal(x.id)+'</span></div>'});
+  $('#pkGroups').innerHTML=g;
+  $('#pkTitle').textContent='选择设备 · 共 '+arr.length+' 台';
+  $('#pkSub').textContent='按名称 / IP / 模型 / 分组路径搜索，或先在左侧选分组缩小范围'+
+    '。每页 '+PK_PAGE_SIZE+' 台，↑↓ 选择，回车确认。';
+  $('#pkList').innerHTML=rows.length?
+    '<table><thead><tr><th>设备名</th><th>管理 IP</th><th>所属分组</th><th>模型</th><th>状态</th></tr></thead><tbody>'+
+    rows.map((d,i)=>'<tr class="'+(d.name===p.cur?'on ':'')+(i===p.hi?'hi':'')+'" onclick="pkPick(\''+jsAttr(d.name)+'\')" onmouseenter="pkHi('+i+')">'+
+      '<td class="mono">'+esc(d.name)+'</td><td class="mono">'+esc(d.ip)+'</td><td>'+esc(groupPathOf(d.gid)||'未分组')+'</td>'+
+      '<td>'+esc(modelName(d.model))+'</td><td>'+esc(d.status==='ok'?'采集正常':(d.status==='unknown'?'未采集':'采集失败'))+'</td></tr>').join('')+
+    '</tbody></table>':'<div class="pk-empty">没有匹配的设备，试试更短的关键词或点左侧「全部资产」</div>';
+  $('#pkPager').innerHTML='第 '+p.page+' / '+pages+' 页 · 共 '+arr.length+' 台 '+
+    '<button class="sm ghost" onclick="pkPage(-1)">上一页</button><button class="sm ghost" onclick="pkPage(1)">下一页</button>'+
+    '<button class="sm" onclick="pkEnter()">确认选中</button>';
+}
+function pkHi(i){if(state.picker)state.picker.hi=i}
+function pkPage(d){if(!state.picker)return;state.picker.page=Math.max(1,state.picker.page+d);state.picker.hi=0;renderPicker()}
+function pkEnter(){if(!state.picker)return;const p=state.picker,d=pkData()[(p.page-1)*PK_PAGE_SIZE+p.hi];if(d)pkPick(d.name)}
+function pkKey(e){
+  if(!state.picker)return;
+  if(e.key==='Escape'){pkClose();return}
+  const rows=pkData().slice((state.picker.page-1)*PK_PAGE_SIZE,state.picker.page*PK_PAGE_SIZE);
+  if(e.key==='ArrowDown'){e.preventDefault();state.picker.hi=Math.min(rows.length-1,state.picker.hi+1);renderPicker()}
+  else if(e.key==='ArrowUp'){e.preventDefault();state.picker.hi=Math.max(0,state.picker.hi-1);renderPicker()}
+  else if(e.key==='Enter'){e.preventDefault();pkEnter()}
+}
+function pkPick(name){
+  const p=state.picker;if(!p)return;
+  const cb=PICKERS[p.key];pkClose();
+  if(cb&&cb.set)cb.set(name);
+}
+
+/* ==================== v1.1.0 新增功能 ==================== */
+/* --- 2. 设备清单批量操作与主机克隆 --- */
+function batchBar(){
+  const n=state.selected.size;
+  return '<div class="bar"><input type="checkbox" '+(n&&n===state.devices.length?'checked':'')+' onchange="selAll(this)" title="全选/取消全选"><b>已选 '+n+' 台</b>'+
+    '<select id="batchAct"><option value="set_group">批量改设备组</option><option value="set_account_group">批量改账号组</option><option value="set_model">批量改模型</option><option value="delete">批量删除</option></select>'+
+    '<select id="batchVal"></select>'+
+    '<button class="sm" onclick="doBatch()">执行</button>'+
+    '<button class="sm ghost" onclick="openClone()">主机克隆</button>'+
+    '<button class="sm ghost" onclick="exportDevicesCsv()">导出清单</button>'+
+    '<button class="sm ghost" onclick="exportSelectedConfig()">导出选中配置</button>'+
+    '<span class="sp"></span><span class="hint" style="margin:0">勾选后可批量改分组/账号组/模型、删除，或从选中主机克隆</span></div>';
+}
+function fillBatchVal(){
+  const a=$('#batchAct'),v=$('#batchVal');if(!a||!v)return;
+  const opts={set_group:state.groups.map(g=>[g.id,groupPathOf(g.id)]),
+    set_account_group:Object.keys(GROUPS).map(k=>[k,GROUPS[k]]),
+    set_model:Object.keys(MODELS).map(k=>[k,MODELS[k]]),delete:[['','无需选择值']]};
+  v.innerHTML=(opts[a.value]||[]).map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+'</option>').join('');
+  v.style.display=a.value==='delete'?'none':'';
+}
+function selOne(el){if(el.checked)state.selected.add(el.dataset.sel);else state.selected.delete(el.dataset.sel);refreshBatchCount()}
+function selAll(el){state.selected=new Set(el.checked?scopedNames():[]);render()}
+function selVisible(el){document.querySelectorAll('[data-sel]').forEach(x=>{x.checked=el.checked;if(el.checked)state.selected.add(x.dataset.sel);else state.selected.delete(x.dataset.sel)});refreshBatchCount()}
+function refreshBatchCount(){const b=document.querySelector('.bar b');if(b)b.textContent='已选 '+state.selected.size+' 台'}
+async function doBatch(){
+  const names=[...state.selected];if(!names.length){toast('请先勾选设备');return}
+  const act=$('#batchAct').value,val=$('#batchVal').value;
+  if(act==='delete'&&!confirm('确认删除选中的 '+names.length+' 台设备？此操作会立即通知 Oxidized 重载。'))return;
+  const d=await post('/api/devices/batch',{names:names,action:act,value:val});
+  if(!d.ok){toast(d.error||'批量操作失败');return}
+  const okc=(d.results||[]).filter(x=>x.status!=='failed').length;
+  toast('批量完成：成功 '+okc+' 台，失败 '+((d.results||[]).length-okc)+' 台'+(d.reloaded?'，Oxidized 已重载':''));
+  state.selected.clear();await loadDevices();
+}
+/* ===== 10. Zabbix 风格主机克隆（预填全属性，可逐项修改） ===== */
+function cloneIpNext(ip,step){
+  const p=String(ip||'').split('.').map(Number);if(p.length!==4||p.some(x=>isNaN(x)))return ip||'';
+  let n=(p[0]<<24)+(p[1]<<16)+(p[2]<<8)+p[3]+(step||1);
+  return [((n>>>24)&255),((n>>>16)&255),((n>>>8)&255),(n&255)].join('.');
+}
+function cloneNameNext(base){
+  const m=String(base||'').match(/^(.*?)(\d+)$/);
+  if(m)return m[1]+(parseInt(m[2],10)+1);
+  return String(base||'device')+'-clone';
+}
+function cloneRowHtml(r,i){
+  const models=Object.keys(MODELS).map(k=>'<option value="'+esc(k)+'"'+(r.model===k?' selected':'')+'>'+esc(MODELS[k])+'</option>').join('');
+  const groups=Object.keys(GROUPS).map(k=>'<option value="'+esc(k)+'"'+(r.group===k?' selected':'')+'>'+esc(GROUPS[k])+'</option>').join('');
+  return '<tr><td class="mono">'+(i+1)+'</td>'+
+    '<td><input type="text" data-cr="'+i+'" data-cf="name" value="'+esc(r.name)+'" style="width:100%;min-width:0;padding:5px 6px;font-size:12px"></td>'+
+    '<td><input type="text" data-cr="'+i+'" data-cf="ip" value="'+esc(r.ip)+'" style="width:100%;min-width:0;padding:5px 6px;font-size:12px"></td>'+
+    '<td><select data-cr="'+i+'" data-cf="model" style="width:100%;padding:5px;font-size:12px">'+models+'</select></td>'+
+    '<td><select data-cr="'+i+'" data-cf="group" style="width:100%;padding:5px;font-size:12px">'+groups+'</select></td>'+
+    '<td><select data-cr="'+i+'" data-cf="gid" style="width:100%;padding:5px;font-size:12px">'+groupOptions(r.gid)+'</select></td>'+
+    '<td><button class="sm danger" onclick="cloneDelRow('+i+')">×</button></td></tr>';
+}
+function renderCloneRows(){
+  const rows=state.cloneRows||[];
+  $('#clCount').textContent=rows.length+' 台';
+  $('#clRows').innerHTML=rows.length?'<table class="imp-table"><thead><tr><th style="width:30px">#</th><th>设备名</th><th>管理 IP</th><th>模型</th><th>账号组</th><th>归属分组</th><th></th></tr></thead><tbody>'+
+    rows.map(cloneRowHtml).join('')+'</tbody></table>':'<div class="note">点「+ 添加一台」开始克隆</div>';
+  document.querySelectorAll('[data-cr]').forEach(el=>el.onchange=()=>{
+    const i=+el.dataset.cr;state.cloneRows[i][el.dataset.cf]=el.value;
+  });
+}
+function cloneSyncRows(){document.querySelectorAll('[data-cr]').forEach(el=>{state.cloneRows[+el.dataset.cr][el.dataset.cf]=el.value})}
+function cloneDelRow(i){cloneSyncRows();state.cloneRows.splice(i,1);renderCloneRows()}
+function cloneAddRow(){
+  cloneSyncRows();const rows=state.cloneRows;const last=rows[rows.length-1]||{};
+  const src=state.devices.find(d=>d.name===state.cloneSrc)||{};
+  rows.push({name:cloneNameNext(last.name||src.name),ip:cloneIpNext(last.ip||src.ip,1),
+             model:last.model||src.model||'comware',group:last.group||src.group||'switch',
+             gid:last.gid||src.gid||''});
+  renderCloneRows();
+}
+function cloneFillFromSelected(){
+  const sel=[...state.selected].filter(n=>n!==state.cloneSrc);
+  if(!sel.length){toast('请先在设备清单中勾选设备');return}
+  state.cloneRows=sel.map(n=>{const d=state.devices.find(x=>x.name===n)||{};
+    return {name:n+'-clone',ip:cloneIpNext(d.ip,1),model:d.model||'comware',group:d.group||'switch',gid:d.gid||''}});
+  renderCloneRows();toast('已用 '+sel.length+' 台勾选设备填入');
+}
+function cloneSrcChanged(){
+  state.cloneSrc=$('#cl_src').value;
+  const src=state.devices.find(d=>d.name===state.cloneSrc)||{};
+  state.cloneRows=[{name:cloneNameNext(src.name),ip:cloneIpNext(src.ip,1),
+                    model:src.model||'comware',group:src.group||'switch',gid:src.gid||''}];
+  $('#cl_pattern').value=String(src.name||'').replace(/\d+$/,'')+'-{n}';
+  $('#cl_ip').value=src.ip||'';
+  renderCloneRows();$('#clPreview').innerHTML='';$('#clErr').textContent='';
+}
+function openClone(src){
+  const names=scopedNames();
+  if(!names.length){toast('还没有可作为模板的设备');return}
+  state.cloneSrc=src||[...state.selected][0]||names[0];
+  $('#cl_src').value=state.cloneSrc;
+  $('#cl_src_btn').innerHTML=pickerHTML('clone');
+  $('#cl_gid').innerHTML=groupOptions('');
+  $('#clErr').textContent='';$('#clPreview').innerHTML='';
+  cloneSrcChanged();
+  $('#cloneModal').style.display='flex';
+}
+function closeClone(){$('#cloneModal').style.display='none'}
+async function cloneOnePreview(){
+  cloneSyncRows();
+  if(!state.cloneRows.length){$('#clErr').textContent='请先添加至少一台';return}
+  const d=await post('/api/devices/clone_one',{source:state.cloneSrc,rows:state.cloneRows,dry_run:true});
+  if(!d.ok){$('#clErr').textContent=d.error||'检查失败';return}
+  const rows=d.rows||[];
+  $('#clPreview').innerHTML='<div class="sub">检查结果：'+d.ok_count+' / '+rows.length+' 台可用</div>'+
+    '<table><thead><tr><th>设备名</th><th>IP</th><th>检查</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td class="mono">'+esc(r.name)+'</td><td class="mono">'+esc(r.ip)+'</td><td class="imp-'+esc(r.status)+'">'+esc(r.checks)+'</td></tr>').join('')+'</tbody></table>';
+}
+async function cloneOneCommit(){
+  cloneSyncRows();
+  if(!state.cloneRows.length){$('#clErr').textContent='请先添加至少一台';return}
+  const d=await post('/api/devices/clone_one',{source:state.cloneSrc,rows:state.cloneRows});
+  if(!d.ok){$('#clErr').textContent=d.error||'创建失败';return}
+  toast('已克隆创建 '+(d.added||[]).length+' 台'+(d.reloaded?'，Oxidized 已重载':''));
+  closeClone();await loadDevices();
+}
+/* 高级：按规则批量生成（沿用 v1.1.0 接口） */
+async function clonePreview(){
+  const body={source:$('#cl_src').value,count:+$('#cl_count').value,pattern:$('#cl_pattern').value,
+    ip_start:$('#cl_ip').value,step:+$('#cl_step').value,gid:$('#cl_gid').value,dry_run:true};
+  const d=await post('/api/devices/clone',body);
+  if(!d.ok){$('#clErr').textContent=d.error||'生成失败';return}
+  const rows=d.rows||[];
+  $('#clPreview').innerHTML='<table><thead><tr><th>设备名</th><th>IP</th><th>检查</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td class="mono">'+esc(r.name)+'</td><td class="mono">'+esc(r.ip)+'</td><td class="imp-'+r.status+'">'+r.status+'</td></tr>').join('')+'</tbody></table>'+
+    '<div class="row" style="margin-top:10px"><button onclick="cloneCommit()">确认导入 '+rows.length+' 台</button></div>';
+}
+async function cloneCommit(){
+  const body={source:$('#cl_src').value,count:+$('#cl_count').value,pattern:$('#cl_pattern').value,
+    ip_start:$('#cl_ip').value,step:+$('#cl_step').value,gid:$('#cl_gid').value};
+  const d=await post('/api/devices/clone',body);
+  if(!d.ok){$('#clErr').textContent=d.error||'导入失败';return}
+  toast('已克隆导入 '+(d.added||[]).length+' 台'+(d.reloaded?'，Oxidized 已重载':''));
+  closeClone();await loadDevices();
+}
+function exportDevicesCsv(){location.href='/api/devices/export'}
+function exportSelectedConfig(){
+  const names=[...state.selected];if(!names.length){toast('请先勾选设备');return}
+  // POST 返回二进制不能用 api()，用 fetch + blob 下载
+  fetch('/api/export/batch',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({names:names,encoding:state.exportEnc,newline:state.exportNL})})
+    .then(r=>r.blob()).then(b=>{const u=URL.createObjectURL(b);const a=document.createElement('a');
+      a.href=u;a.download='NCM配置批量导出.zip';a.click();URL.revokeObjectURL(u)});
+}
+
+/* --- 1. 批量导入向导（CSV / Excel + 可用性检查 + 二次编辑 + 选择导入） --- */
+function renderImport(){
+  const rows=state.impRows||[],meta=state.impMeta||{};
+  let h='<div class="panel"><h2>批量导入设备清单</h2><div class="sub">支持 <b>.csv / .xlsx / .txt</b>；自动识别 UTF-8 / GBK 编码与中英文表头，导入前逐行做备份可用性检查，可在线二次修改、勾选主机后再导入</div>'+
+   '<div class="drop" id="impDrop">拖拽 Excel / CSV 文件到这里，或 <label style="color:var(--brand);cursor:pointer;font-weight:600"><input type="file" id="impFile" accept=".csv,.txt,.xlsx,.xlsm" style="display:none" onchange="impFilePicked(this.files[0])">点击选择文件</label></div>'+
+   '<div class="row" style="margin-top:12px"><button class="ghost sm" onclick="location.href=\'/api/import/template\'">下载 CSV 模板</button>'+
+   '<label class="switch"><input type="checkbox" id="impProbe"> 导入检查时探测设备 TCP 端口</label>'+
+   '<select id="impProbePort" style="font-size:12px;padding:5px"><option value="22">TCP 22 (SSH)</option><option value="23">TCP 23 (Telnet)</option><option value="443">TCP 443</option></select>'+
+   '<span class="hint" style="margin:0">也支持把旧版「设备名:IP:模型:账号组」文本直接粘到下方</span></div>'+
+   '<textarea id="impText" style="min-height:74px" placeholder="可选：直接粘贴 设备名:IP:模型:账号组[:分组路径] 文本"></textarea>'+
+   '<div class="row" style="margin-top:8px"><button class="ghost" onclick="impParseText()">解析粘贴文本</button></div>'+
+   '<div class="field" style="max-width:420px;margin-top:10px"><label>整批默认分组（行内未写分组路径时生效）</label><select id="impGid">'+groupOptions('')+'</select></div>'+
+   '</div>';
+  if(rows.length){
+    const pass=rows.filter(r=>r.status==='pass').length,warn=rows.filter(r=>r.status==='warn').length,fail=rows.filter(r=>r.status==='fail').length;
+    h+='<div class="panel"><h2>检查结果 <span class="pill">'+rows.length+' 行</span></h2>'+
+      '<div class="sub">文件：'+esc(meta.filename||'粘贴文本')+' · 编码：'+esc(meta.encoding||'—')+(meta.sheet?(' · 工作表：'+esc(meta.sheet)):'')+' · '+
+      '<span class="imp-ok">通过 '+pass+'</span> / <span class="imp-warn">提醒 '+warn+'</span> / <span class="imp-fail">不通过 '+fail+'</span></div>'+
+      '<div class="bar"><label class="switch"><input type="checkbox" onchange="impSelectAll(this)"> 全选</label>'+
+      '<button class="sm ghost" onclick="impSelectPass()">仅选检查通过</button>'+
+      '<button class="sm ghost" onclick="impRecheck(false)">重新检查</button>'+
+      '<button class="sm ghost" onclick="impRecheck(true)">重新检查 + 端口探测</button>'+
+      '<button class="sm" onclick="impCommit()">导入选中主机</button>'+
+      '<span class="sp"></span><span class="hint" style="margin:0">表格内可直接修改后再点「重新检查」</span></div>'+
+      '<div style="overflow:auto"><table class="imp-table"><thead><tr><th style="width:26px">选</th><th>设备名</th><th>管理 IP</th><th>模型</th><th>账号组</th><th>分组路径</th><th>检查</th></tr></thead><tbody>'+
+      rows.map((r,i)=>'<tr><td><input type="checkbox" data-imp="'+i+'" '+(r.checked?'checked':'')+' onchange="impCheckOne(this)"></td>'+
+        impCell(i,'name',r.name)+impCell(i,'ip',r.ip)+impCell(i,'model',r.model,'model')+impCell(i,'group',r.group,'group')+impCell(i,'bgroup',r.bgroup)+
+        '<td><span class="imp-'+r.status+'" style="cursor:pointer" onclick="impShowChecks('+i+')">'+({pass:'通过',warn:'提醒',fail:'不通过'}[r.status]||r.status)+' ▾</span>'+
+        '<div class="imp-check" id="impChk'+i+'" style="display:none">'+(r.checks||[]).map(c=>'<div><b>'+({pass:'✓',warn:'!',fail:'✗'}[c.status])+'</b> '+esc(c.label)+'：'+esc(c.detail)+'</div>').join('')+'</div></td></tr>').join('')+
+      '</tbody></table></div></div>';
+  }
+  if(state.impResult){
+    const r=state.impResult,s=r.summary||{};
+    h+='<div class="panel"><h2>导入结果</h2><div class="sub">共选择 '+s.total+' 行：成功 '+s.added+' 台，更新 '+s.updated+' 台，失败 '+s.failed+' 台'+(r.reloaded?'；Oxidized 已重载清单':'；重载失败请手动执行')+'</div>'+
+      '<table><thead><tr><th>设备名</th><th>结果</th><th>说明</th></tr></thead><tbody>'+
+      (r.results||[]).map(x=>'<tr><td class="mono">'+esc(x.name)+'</td><td class="imp-'+(x.status==='failed'?'fail':'ok')+'">'+esc(x.status)+'</td><td>'+esc(x.reason)+'</td></tr>').join('')+'</tbody></table>'+
+      '<div class="row" style="margin-top:12px"><button class="ghost" onclick="go(\'overview\');loadDevices()">返回设备总览</button></div></div>';
+  }
+  $('#view').innerHTML=h;
+  const dz=$('#impDrop');if(dz){dz.ondragover=e=>{e.preventDefault();dz.classList.add('hover')};
+    dz.ondragleave=()=>dz.classList.remove('hover');
+    dz.ondrop=e=>{e.preventDefault();dz.classList.remove('hover');if(e.dataTransfer.files[0])impFilePicked(e.dataTransfer.files[0])}}
+  fillBatchVal();
+}
+function impCell(i,k,v,kind){
+  if(kind==='model')return '<td><select onchange="impEdit('+i+',\'model\',this.value)" style="font-size:12px;padding:5px">'+Object.keys(MODELS).map(m=>'<option value="'+m+'" '+(m===v?'selected':'')+'>'+m+'</option>').join('')+'</select></td>';
+  if(kind==='group')return '<td><select onchange="impEdit('+i+',\'group\',this.value)" style="font-size:12px;padding:5px">'+Object.keys(GROUPS).map(g=>'<option value="'+g+'" '+(g===v?'selected':'')+'>'+g+'</option>').join('')+'</select></td>';
+  return '<td><input value="'+esc(v)+'" onchange="impEdit('+i+',\''+k+'\',this.value)"></td>';
+}
+function impEdit(i,k,v){state.impRows[i][k]=v}
+function impCheckOne(el){state.impRows[+el.dataset.imp].checked=el.checked}
+function impSelectAll(el){state.impRows.forEach(r=>r.checked=el.checked);renderImport()}
+function impSelectPass(){state.impRows.forEach(r=>r.checked=r.status!=='fail');renderImport()}
+function impShowChecks(i){const e=$('#impChk'+i);if(e)e.style.display=e.style.display==='none'?'block':'none'}
+async function impFilePicked(f){
+  if(!f)return;
+  if(f.size>8*1024*1024){toast('文件不能超过 8 MB');return}
+  const buf=await f.arrayBuffer();let bin='';const u=new Uint8Array(buf);
+  for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+  const d=await post('/api/import/parse',{filename:f.name,content:btoa(bin),probe:$('#impProbe')&&$('#impProbe').checked,probe_port:$('#impProbePort')?+$('#impProbePort').value:22});
+  if(!d.ok){toast(d.error||'解析失败');return}
+  state.impRows=d.rows;state.impMeta=d.meta||{};state.impResult=null;
+  toast('已解析 '+d.rows.length+' 行（'+(d.meta||{}).encoding+'）');renderImport();
+}
+async function impParseText(){
+  const t=$('#impText').value.trim();if(!t){toast('请先粘贴文本');return}
+  const lines=t.split(/\r?\n/);
+  state.impRows=lines.filter(x=>x.trim()&&!x.trim().startsWith('#')).map(l=>{const p=l.split(':').map(x=>x.trim());
+    return {name:p[0]||'',ip:p[1]||'',model:p[2]||'',group:p[3]||'',bgroup:p[4]||'',checked:true}});
+  state.impMeta={filename:'粘贴文本',encoding:'—'};state.impResult=null;
+  await impRecheck(false);
+}
+async function impRecheck(probe){
+  const d=await post('/api/import/check',{rows:state.impRows,probe:!!probe,
+    probe_port:$('#impProbePort')?+$('#impProbePort').value:22});
+  if(!d.ok){toast(d.error||'检查失败');return}
+  state.impRows=d.rows;state.impResult=null;renderImport();toast('检查完成');
+}
+async function impCommit(){
+  const n=state.impRows.filter(r=>r.checked).length;
+  if(!n){toast('没有勾选任何主机');return}
+  if(!confirm('确认导入勾选的 '+n+' 台主机？将写入 router.db 并通知 Oxidized 重载。'))return;
+  const d=await post('/api/import/commit',{rows:state.impRows,gid:$('#impGid')?$('#impGid').value:'',dedup:'skip'});
+  if(!d.ok){toast(d.error||'导入失败');return}
+  state.impResult=d;renderImport();await loadDevices();
+  toast('导入完成：'+((d.summary||{}).added||0)+' 台新增');
+}
+
+/* --- 6. 任意版本配置导出 --- */
+function exportBar(name){
+  if(!name)return '';
+  return '<div class="bar"><b>导出配置文本</b>'+
+    '<select id="expEnc" onchange="state.exportEnc=this.value">'+[['utf-8','UTF-8'],['utf-8-bom','UTF-8 BOM'],['gbk','GBK'],['gb18030','GB18030']].map(x=>'<option value="'+x[0]+'" '+(state.exportEnc===x[0]?'selected':'')+'>'+x[1]+'</option>').join('')+'</select>'+
+    '<select id="expNL" onchange="state.exportNL=this.value"><option value="LF">LF (Unix)</option><option value="CRLF">CRLF (Windows)</option></select>'+
+    '<button class="sm ghost" onclick="exportConfig(\''+esc(name)+'\')">导出当前版本</button>'+
+    '<button class="sm ghost" onclick="exportVersionsMenu(\''+esc(name)+'\')">选择历史版本导出</button>'+
+    '<span class="sp"></span><span class="hint" style="margin:0">编码与换行可选，中文文件名按 RFC 5987 输出，避免乱码</span></div><div id="expVers"></div>';
+}
+function exportConfig(name,ver){
+  const u='/api/config/'+encodeURIComponent(name)+'/export?encoding='+encodeURIComponent(state.exportEnc)+'&newline='+state.exportNL+(ver?('&ver='+encodeURIComponent(ver)):'');
+  location.href=u;
+}
+async function exportVersionsMenu(name){
+  const d=await api('/api/versions/'+encodeURIComponent(name));
+  if(!d.versions||!d.versions.length){toast('该设备还没有配置历史');return}
+  $('#expVers').innerHTML='<div class="panel" style="margin-top:10px"><div class="sub">选择任意历史版本导出为文本文件</div>'+
+    d.versions.map(v=>'<div class="file-dl"><div class="fi"><b class="mono">'+esc((v.sha||'').slice(0,10))+'</b><p>'+esc(v.time||'')+' · '+esc(v.message||'')+'</p></div>'+
+      '<button class="sm ghost" onclick="exportConfig(\''+esc(name)+'\',\''+esc(v.sha)+'\')">导出</button></div>').join('')+'</div>';
+}
+function exportArchiveFile(name,fn){
+  location.href='/api/archive/'+encodeURIComponent(name)+'/export?file='+encodeURIComponent(fn)+'&encoding='+encodeURIComponent(state.exportEnc)+'&newline='+state.exportNL;
+}
+
+/* --- 5. Syslog / FTP 操作 --- */
+async function doSyslogTest(){await saveConfig();const d=await post('/api/system/syslog/test',{});
+  toast(d.ok?('测试消息：'+(d.result.sent?'已发往 '+d.result.detail:'仅写入本地集中日志')):(d.error||'失败'));renderConfig()}
+async function doFtpTest(){await saveConfig();const p=cfgInputs();const d=await post('/api/system/ftp/test',{ftp:(p.ftp||{})});
+  $('#ftpStat').textContent=d.ok?('连接成功：根目录 '+d.root+'，目标 '+d.remote_dir+'，TLS '+d.tls):('失败：'+d.error)}
+async function doFtpRun(dry){await saveConfig();const p=cfgInputs();const d=await post('/api/system/ftp/run',{ftp:(p.ftp||{}),dry:dry});
+  $('#ftpStat').textContent=d.ok?((dry?'预演':'备份')+'：待传 '+d.total+'，上传 '+d.uploaded+'，跳过 '+d.skipped+'，失败 '+d.failed+'，耗时 '+d.duration+'s'):('失败：'+d.error)}
+
+/* --- 4. 角色配置 / LDAP 配置视图 --- */
+async function renderRoles(bar){
+  const d=await api('/api/system/roles');if(!d.ok){$('#view').innerHTML=bar+'<div class="panel"><div class="note">'+esc(d.error||'读取失败')+'</div></div>';return}
+  const roles=d.roles||{},perms=d.permissions||[];
+  let h=bar+'<div class="panel"><h2>角色与权限配置</h2><div class="sub">权限矩阵保存在 <span class="mono">config/roles.json</span>（600）；admin 为内置超管不可删改权限，其它角色可自定义勾选；LDAP 组可映射到这里的角色</div>'+
+   '<div class="two">'+Object.keys(roles).map(k=>{const r=roles[k];
+     return '<div class="panel" style="margin:0;border:1px solid var(--line)"><h2>'+esc(r.label||k)+' <span class="pill">'+esc(k)+'</span></h2>'+
+      '<div class="sub">'+esc(r.note||'')+(r.builtin?' · 内置':' · 自定义')+'</div>'+
+      '<div class="perm-grid">'+perms.map(p=>'<label><input type="checkbox" data-role="'+esc(k)+'" data-perm="'+p[0]+'" '+((r.permissions||[]).includes(p[0])?'checked':'')+(r.builtin&&k==='admin'?' disabled':'')+'>'+esc(p[1])+'</label>').join('')+'</div>'+
+      '<div class="row" style="margin-top:12px"><button class="sm" onclick="saveRole(\''+esc(k)+'\')">保存该角色</button>'+
+      (!r.builtin?'<button class="sm danger" onclick="delRole(\''+esc(k)+'\')">删除角色</button>':'')+'</div></div>'}).join('')+'</div>'+
+   '<div class="row" style="margin-top:14px"><input id="newRoleName" placeholder="新角色标识，如 viewer2"><input id="newRoleLabel" placeholder="显示名称"><button class="ghost" onclick="addRole()">+ 新增角色</button></div></div>';
+  $('#view').innerHTML=h;
+}
+async function saveRole(k){
+  const perms=[...document.querySelectorAll('[data-role="'+k+'"]')].filter(x=>x.checked).map(x=>x.dataset.perm);
+  const d=await put('/api/system/roles',{roles:{[k]:{permissions:perms}}});
+  toast(d.ok?'角色 '+k+' 已保存':(d.error||'保存失败'));renderUsers();
+}
+async function addRole(){
+  const k=$('#newRoleName').value.trim(),label=$('#newRoleLabel').value.trim()||k;
+  if(!/^[A-Za-z0-9_-]{1,24}$/.test(k)){toast('角色标识只能是字母数字下划线');return}
+  const d=await put('/api/system/roles',{roles:{[k]:{label:label,permissions:[],note:'自定义角色'}}});
+  toast(d.ok?'已新增角色 '+k:(d.error||'新增失败'));renderUsers();
+}
+async function delRole(k){if(!confirm('确认删除角色 '+k+'？'))return;
+  const d=await api('/api/system/roles',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:k})});
+  toast(d.ok?'已删除 '+k:(d.error||'删除失败'));renderUsers()}
+async function renderLdap(bar){
+  const [st,cfg]=await Promise.all([api('/api/system/ldap/status'),api('/api/system/config')]);
+  cfgCache=cfg.config||{};
+  const c=cfgCache.ldap||{};
+  const flds=[['ldap.enabled','启用 LDAP / AD 域登录','bool'],['ldap.host','服务器地址（如 ad.example.com）','text'],
+    ['ldap.port','端口（LDAP 389 / LDAPS 636）','num'],['ldap.use_ssl','use_ssl（LDAPS）','bool'],['ldap.start_tls','start_tls','bool'],
+    ['ldap.bind_dn','绑定 DN','text'],['ldap.bind_password','绑定密码','text'],['ldap.base_dn','检索根 Base DN','text'],
+    ['ldap.user_filter','用户过滤器','text'],['ldap.user_dn_template','直接 DN 模板（可选）','text'],
+    ['ldap.attr_username','用户名属性','text'],['ldap.attr_display','显示名属性','text'],['ldap.attr_group','组属性','text'],
+    ['ldap.default_role','默认角色','text'],['ldap.auto_create','auto_create 自动建号','bool'],['ldap.timeout','超时（秒）','num']];
+  $('#view').innerHTML=bar+
+   '<div class="panel"><h2>AD 域配置示例</h2>'+
+   '<div class="sub">一键把典型 AD 域（Windows Server AD）配置填入下方表单，再按现场域名 / 服务账号修改</div>'+
+   '<div class="row"><button class="ghost" onclick="ldapFillExample()">填入 AD 示例配置</button>'+
+   '<button class="ghost" onclick="ldapShowExample()">查看示例说明</button></div>'+
+   '<div id="ldapExample" class="hint"></div></div>'+
+   '<div class="panel"><h2>LDAP / AD 域账号登录</h2>'+
+   '<div class="sub">登录时先校验本地账号（SQLite users 表），失败后回退 LDAP；域账号需先在下方「选择导入用户」，'+
+   '导入后由管理员在「账号列表」中手动授权</div>'+
+   '<div class="note">ldap3 运行时：<b>'+(st.available?'已安装 '+esc(st.ldap3):'未安装（LDAP 登录不可用，需重新构建 manager 镜像）')+'</b> · 启用状态：'+(st.enabled?'已启用':'未启用')+' · 已导入域账号：'+st.ldap_users+' 个</div>'+
+   '<div class="cfg-grid">'+flds.map(x=>fld(x[1],x[0],x[2])).join('')+'</div>'+
+   '<div class="row" style="margin-top:12px"><button onclick="saveLdap()">保存 LDAP 配置</button><button class="ghost" onclick="testLdap()">测试连接 / 账号</button></div>'+
+   '<div class="field" style="max-width:300px"><label>测试账号（可选）</label><input id="ldapUser" placeholder="域账号"></div>'+
+   '<div class="field" style="max-width:300px"><label>测试密码（可选）</label><input type="password" id="ldapPass"></div>'+
+   '<div id="ldapResult" class="hint"></div></div>'+
+   '<div class="panel"><h2>选择导入域用户</h2><div class="sub">用绑定账号检索 AD 用户，勾选后导入备份系统；'+
+   '导入只创建账号（默认只读角色），<b>权限需在账号列表中手动授权</b>，本地密码为不可登录随机串</div>'+
+   '<div class="row"><input id="ldapKeyword" style="flex:1" placeholder="按账号 / 姓名关键字过滤，留空列出全部">'+
+   '<button class="ghost" onclick="ldapQueryUsers()">查询域用户</button>'+
+   '<select id="ldapImportRole"><option value="auditor">只读审计（auditor）</option><option value="user">普通用户（user）</option><option value="operator">运维（operator）</option></select>'+
+   '<button onclick="ldapImportSelected()">导入选中用户</button></div>'+
+   '<div id="ldapUsers"></div></div>'+
+   '<div class="panel"><h2>AD 组 → NCM 角色映射</h2><div class="sub">在「系统配置 → 保存配置」中维护 <span class="mono">ldap.group_role_map</span>；也可用下方快捷添加</div>'+
+   '<div class="row"><input id="mapDn" style="flex:1" placeholder="AD 组 DN 或名称片段，如 CN=NetAdmin,OU=Groups,DC=example,DC=com"><select id="mapRole">'+(st.available?Object.keys((await api('/api/system/roles')).roles||{}):[]).map(r=>'<option>'+esc(r)+'</option>').join('')+'</select><button class="ghost" onclick="addLdapMap()">添加映射</button></div>'+
+   '<div id="mapList" class="hint">'+Object.entries(c.group_role_map||{}).map(([k,v])=>esc(k)+' → '+esc(v)).join('<br>')+'</div></div>';
+}
+async function ldapFillExample(){
+  const d=await api('/api/system/ldap/example');if(!d.ok){toast(d.error||'读取示例失败');return}
+  const ex=d.example||{};
+  Object.entries(ex).forEach(([k,v])=>{
+    const el=document.getElementById('cf_ldap_'+k);
+    if(!el)return;
+    if(el.type==='checkbox')el.checked=!!v;
+    else if(k==='group_role_map'){/* 组映射通过下方快捷添加维护 */}
+    else el.value=(v===null||v===undefined)?'':String(v);
+  });
+  $('#ldapExample').innerHTML='<b>已填入示例</b>：'+d.notes.map(esc).join('<br>');
+  toast('AD 示例配置已填入表单，请修改域名 / 绑定账号后保存');
+}
+async function ldapShowExample(){
+  const d=await api('/api/system/ldap/example');if(!d.ok)return;
+  $('#ldapExample').innerHTML='<b>示例配置</b>：<span class="cmd" style="white-space:pre-wrap">'+esc(JSON.stringify(d.example,null,2))+'</span><br>'+d.notes.map(esc).join('<br>');
+}
+async function ldapQueryUsers(){
+  const p=cfgInputs();
+  const d=await post('/api/system/ldap/users',{ldap:(p.ldap||{}),keyword:$('#ldapKeyword').value,limit:200});
+  if(!d.ok){$('#ldapUsers').innerHTML='<div class="note">'+esc(d.error||'查询失败')+'</div>';return}
+  state.ldapUsers=d.users||[];state.ldapSel=new Set();
+  const rows=state.ldapUsers.map((u,i)=>'<tr><td><input type="checkbox" data-ldapu="'+esc(u.username)+'" '+(u.imported?'disabled':'')+'></td>'+
+    '<td class="mono">'+esc(u.username)+'</td><td>'+esc(u.display||'')+'</td>'+
+    '<td>'+esc((u.groups||[]).slice(0,2).join('; ')).slice(0,110)+'</td>'+
+    '<td>'+(u.imported?'<span class="tag t-ok">已导入</span>':(u.disabled?'<span class="tag t-warn">AD 禁用</span>':'<span class="tag t-gray">可导入</span>'))+'</td></tr>').join('');
+  $('#ldapUsers').innerHTML='<div class="sub">共 '+d.total+' 个域用户 · 过滤器 <span class="mono">'+esc(d.filter||'')+'</span></div>'+
+    (rows?'<table><thead><tr><th style="width:30px"><input type="checkbox" onchange="document.querySelectorAll(\'[data-ldapu]\').forEach(x=>{if(!x.disabled)x.checked=this.checked})"></th><th>账号</th><th>显示名</th><th>所属组</th><th>状态</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="note">没有查到域用户</div>')+
+    '<div class="row" style="margin-top:10px"><button class="sm" onclick="ldapImportSelected()">导入选中用户</button>'+
+    '<button class="sm ghost" onclick="go(\'users\',\'accounts\')">去账号列表手动授权</button></div><div id="ldapImportMsg" class="hint"></div>';
+}
+async function ldapImportSelected(){
+  const picked=[...document.querySelectorAll('[data-ldapu]')].filter(x=>x.checked&&!x.disabled).map(x=>x.dataset.ldapu);
+  if(!picked.length){toast('请先勾选要导入的域用户');return}
+  const users=state.ldapUsers.filter(x=>picked.includes(x.username)).map(x=>({username:x.username,display:x.display}));
+  const d=await post('/api/system/ldap/import',{users:users,default_role:$('#ldapImportRole').value,overwrite:false});
+  const el=$('#ldapImportMsg');
+  if(el)el.textContent=d.ok?d.message:('失败：'+(d.error||''));
+  toast(d.ok?('已导入 '+d.added.length+' 个域账号，请到账号列表手动授权'):(d.error||'导入失败'));
+  if(d.ok)setTimeout(()=>go('users','accounts'),900);
+}
+async function saveLdap(){const p=cfgInputs();const d=await put('/api/system/config',{config:p});toast(d.ok?'LDAP 配置已保存':(d.error||'保存失败'));renderUsers()}
+async function testLdap(){const p=cfgInputs();
+  const d=await post('/api/system/ldap/test',{ldap:(p.ldap||{}),test_user:$('#ldapUser').value,test_pass:$('#ldapPass').value});
+  $('#ldapResult').textContent=d.ok?('连接成功（'+(d.ldap3||'')+'）· '+(d.user_check?('账号校验：'+(d.user_check.ok?'通过':'失败')+' '+d.user_check.message):'')):('失败：'+d.error)}
+async function addLdapMap(){const dn=$('#mapDn').value.trim(),r=$('#mapRole').value;if(!dn){toast('请填写 AD 组');return}
+  const cfg=cfgCache||{};cfg.ldap=cfg.ldap||{};cfg.ldap.group_role_map=cfg.ldap.group_role_map||{};cfg.ldap.group_role_map[dn]=r;
+  const d=await put('/api/system/config',{config:{ldap:{group_role_map:cfg.ldap.group_role_map}}});
+  toast(d.ok?'映射已保存':(d.error||'保存失败'));renderUsers()}
+
+/* --- 7. Zabbix 配置页 --- */
+async function renderZabbixLegacy(){
+  const [f,st]=await Promise.all([api('/api/zabbix/files'),api('/api/zabbix/status')]);
+  const files=f.files||[];
+  $('#view').innerHTML='<div class="panel"><h2>Zabbix 监控配置与模板下载</h2>'+
+   '<div class="sub">本机 Zabbix Server/Agent 已接入 NCM：'+(st.ok?'API '+esc(st.version):'API 不可达 '+esc(st.error||''))+
+   ' · 模板 <b>'+esc(st.template||'未找到')+'</b> · 监控项 '+(st.items||0)+' 个 · 主机关联 '+(st.host_linked?'已关联':'未关联')+'</div>'+
+   '<div class="note"><b>使用顺序</b>：① 下载 UserParameter 配置放到 <span class="mono">/etc/zabbix/zabbix_agentd.d/</span>；② 下载外部检查脚本放到 <span class="mono">/opt/oxidized-backup/monitor/</span> 并给执行权限；③ <span class="mono">systemctl restart zabbix-agent</span>；④ 下载模板 JSON 在 Zabbix 前端「配置 → 模板 → 导入」，或运行自动创建脚本。</div>'+
+   files.map(x=>'<div class="file-dl"><div class="fi"><b>'+esc(x.label)+'</b> <span class="pill mono">'+esc(x.key)+'</span><p>'+esc(x.note)+' · '+(x.exists?(x.size+' B · '+esc(x.path)):'<span class="imp-fail">文件缺失</span>')+'</p></div>'+
+     (x.exists?'<a href="/api/zabbix/download/'+encodeURIComponent(x.key)+'"><button class="sm ghost">下载</button></a>':'')+'</div>').join('')+
+   '<div class="row" style="margin-top:12px"><button class="ghost" onclick="renderZabbix()">刷新状态</button></div></div>'+
+   '<div class="panel"><h2>监控键速查</h2><table><thead><tr><th>监控键</th><th>含义</th></tr></thead><tbody>'+
+   [['ncm.ping','管理 API 连通性（1=正常）'],['ncm.metrics','采集正常/失败/超期设备数等指标 JSON'],
+    ['ncm.collection.bad','采集失败设备数'],['ncm.collection.ok','采集正常设备数'],['ncm.stale','备份超期设备数'],
+    ['ncm.discovery','LLD 设备自动发现（输出 DEVNAME / DEVIP / MODEL / GROUP 宏）'],['ncm.device.status[<设备名>]','单台设备采集状态 0/1/2']]
+    .map(x=>'<tr><td class="mono">'+esc(x[0])+'</td><td>'+esc(x[1])+'</td></tr>').join('')+'</tbody></table></div>';
+}
+
+/* --- 8. 报表统计 --- */
+function bars(list,color){
+  if(!list||!list.length)return '<div class="note">暂无数据</div>';
+  const max=Math.max(1,...list.map(x=>x.count));
+  return list.slice(0,14).map(x=>'<div class="rpt-bar"><span class="lb" title="'+esc(x.name)+'">'+esc(x.name)+'</span>'+
+    '<span class="tr"><i class="fl" style="width:'+(x.count/max*100)+'%;display:block;background:'+(color||'var(--brand)')+'"></i></span><span class="vl">'+x.count+'</span></div>').join('');
+}
+function spark(list){
+  if(!list||!list.length)return '<div class="note">所选时间范围内没有数据</div>';
+  const max=Math.max(1,...list.map(x=>x.count));
+  return '<div class="spark">'+list.slice(-45).map(x=>'<i style="height:'+Math.max(2,x.count/max*100)+'%" title="'+esc(x.day)+'：'+x.count+'"></i>').join('')+'</div>'+
+   '<div class="hint">'+esc(list[0].day)+' ~ '+esc(list[list.length-1].day)+'（共 '+list.length+' 天有数据）</div>';
+}
+async function renderReports(){
+  const d=await api('/api/reports/summary?days='+state.repDays);
+  if(!d.ok){$('#view').innerHTML='<div class="panel"><div class="note">'+esc(d.error||'读取失败')+'</div></div>';return}
+  state.repData=d;const o=d.overview||{};
+  const kpi=[['设备总数',o.devices],['采集成功率',o.success_rate+'%'],['采集失败',o.failed],['配置版本数',o.versions],
+    ['归档文件',o.archive_files],['归档容量',o.archive_mb+' MB'],['告警事件',o.alerts],['AI 报告',o.ai_reports],
+    ['审计操作',o.audits],['健康评分',o.health_score]];
+  $('#view').innerHTML='<div class="panel"><h2>报表统计</h2><div class="sub">数据源：router.db / SQLite（audit、alerts、ai_analysis、metrics）/ Git 提交历史 / 归档目录 · 生成时间 '+esc(d.generated)+'</div>'+
+   '<div class="row"><select id="repDays" onchange="state.repDays=+this.value;renderReports()">'+[7,30,90,180,365].map(x=>'<option value="'+x+'" '+(state.repDays===x?'selected':'')+'>最近 '+x+' 天</option>').join('')+'</select>'+
+   '<button class="ghost" onclick="location.href=\'/api/reports/export?days='+state.repDays+'&type=summary\'">导出汇总 CSV</button>'+
+   '<button class="ghost" onclick="location.href=\'/api/reports/export?days='+state.repDays+'&type=devices\'">导出设备状态 CSV</button>'+
+   '<button class="ghost" onclick="location.href=\'/api/reports/export?days='+state.repDays+'&type=changes\'">导出变更趋势 CSV</button></div>'+
+   '<div class="rpt-grid">'+kpi.map(x=>'<div class="rpt-kpi"><div class="k">'+esc(x[0])+'</div><div class="v">'+esc(x[1])+'</div></div>').join('')+'</div></div>'+
+   '<div class="two"><div class="panel"><h2>按模型分布</h2>'+bars(d.dist.model)+'</div><div class="panel"><h2>按账号组分布</h2>'+bars(d.dist.group,'#0891b2')+'</div>'+
+   '<div class="panel"><h2>按设备组分布</h2>'+bars(d.dist.bgroup,'#7c3aed')+'</div><div class="panel"><h2>告警事件类型</h2>'+bars(d.alerts_by_event,'var(--bad)')+'</div>'+
+   '<div class="panel"><h2>AI 风险分布</h2>'+bars(d.ai_risk,'var(--warn)')+'</div><div class="panel"><h2>活跃操作人 Top10</h2>'+bars(d.audit_users,'#0f766e')+'</div></div>'+
+   '<div class="two"><div class="panel"><h2>配置变更趋势</h2>'+spark(d.trend.changes)+'</div><div class="panel"><h2>告警趋势</h2>'+spark(d.trend.alerts)+'</div></div>'+
+   '<div class="panel"><h2>通知投递</h2>'+kv('渠道投递成功率',(d.notify||{}).rate+'%')+kv('成功 / 总数',(d.notify||{}).sent+' / '+(d.notify||{}).total)+'</div>';
+}
+
+/* 批量栏下拉随动作联动 */
+const _origLoadDevices=loadDevices;
+loadDevices=async function(){await _origLoadDevices();fillBatchVal()};
+
+</script>
+</body>
+</html>

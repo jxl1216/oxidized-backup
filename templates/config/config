@@ -1,0 +1,91 @@
+interval: 86400
+# 采集间隔，秒。86400 = 每天一次。
+# 这是"每台设备之间"的间隔，500 台一轮大约半小时到一小时跑完。
+
+threads: 8
+# 并发 SSH 线程数。500 台用 8~12 稳妥，太大会把设备打爆。
+
+timeout: 45
+# 单台设备连接超时，秒。
+
+retries: 2
+# 失败重试次数。
+
+# Oxidized 1.0.0 / oxidized-web 0.19.0 起，旧的 rest: 0.0.0.0:8888 已被标记
+# deprecated 且被忽略，监听地址改在 extensions.oxidized-web 下配置。
+extensions:
+  oxidized-web:
+    load: true
+    listen: 0.0.0.0     # 必须 0.0.0.0，容器内 127.0.0.1 外部访问不到
+    port: 8888
+
+source:
+  default: csv
+  # 设备清单来源用本地 CSV 文件，零外部依赖。
+
+  csv:
+    file: /home/oxidized/.config/oxidized/router.db
+    # 容器内路径；对应宿主机 /opt/oxidized-backup/config/router.db
+    # 这个文件由管理页面写入，Oxidized 只读。
+
+    delimiter: !ruby/regexp /:/
+    # 分隔符是冒号。这是 Ruby 专用 YAML 写法，必须原样保留。
+
+    map:
+      name: 0
+      # 第 1 列：设备名，也是 Git 里的文件名
+      ip: 1
+      # 第 2 列：管理 IP，直接连，不做 DNS 解析
+      model: 2
+      # 第 3 列：采集模型
+      group: 3
+      # 第 4 列：账号分组
+
+model_map:
+  fortigate: fortigate
+  comware: comware
+  vrp: vrp
+
+output:
+  default: git
+  # 输出用 Git：配置有变化才提交，天然带 diff 和历史。
+
+  git:
+    user: Oxidized
+    email: oxidized@example.com
+    repo: /home/oxidized/.config/oxidized/configs.git
+    # 容器内路径；对应宿主机 /opt/oxidized-backup/config/configs.git
+    # 必须放在挂载目录里，否则容器删了历史就没了。
+    single_repo: true
+    # 所有设备共用一个仓库，便于备份和对比。
+
+groups:
+  # 首次部署请在此填写各账号组的设备登录口令，或在管理页面「系统配置」中维护。
+  # router.db 第 4 列填哪个组，就用该组的账号登录。
+  switch:
+    username: '<设备只读账号>'
+    password: '<设备密码>'
+  firewall:
+    username: '<设备只读账号>'
+    password: '<设备密码>'
+  wireless:
+    username: '<设备只读账号>'
+    password: '<设备密码>'
+
+models:
+  fortigate:
+    vars:
+      output_store_mode: on_significant
+      # 飞塔每次 show 都重新加密密码，会造成"假变更"。
+      # 这个参数让 Oxidized 只在实质变化时才保存。
+      fortigate_autoupdate: true
+      # 把固件版本写进配置注释，方便版本盘点。
+
+hooks:
+  keep_last5:
+    type: exec
+    events: [post_store]
+    # post_store 只在配置真的变化并保存后触发，重复备份不触发。
+    cmd: /opt/oxidized-scripts/rotate_last5.rb
+    # 容器内路径；对应宿主机 /opt/oxidized-backup/scripts/rotate_last5.rb
+    timeout: 60

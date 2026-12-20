@@ -1,0 +1,307 @@
+{
+  "zabbix_export": {
+    "version": "8.0",
+    "template_groups": [
+      {
+        "uuid": "36bff6c29af64692839d077febfc7079",
+        "name": "Templates/Network devices"
+      }
+    ],
+    "templates": [
+      {
+        "uuid": "f5e5f74a89854f049f0aa06600c362a3",
+        "template": "NCM-Backup-Monitor",
+        "name": "NCM 网络设备配置备份监控",
+        "description": "Oxidized / NCM 网络设备配置备份监控：采集状态、备份超期、配置变更、归档与告警。数据取自 /opt/oxidized-backup/monitor/zabbix_ncm.py 的 agent UserParameter。",
+        "groups": [
+          {
+            "name": "Templates/Network devices"
+          }
+        ],
+        "items": [
+          {
+            "uuid": "87b77b535e164e859ea3c9b744c32ff0",
+            "name": "NCM: 近 24 小时告警数",
+            "type": "DEPENDENT",
+            "key": "ncm.alerts.24h",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.alerts_24h"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            },
+            "triggers": [
+              {
+                "uuid": "318d6402bc1b4bdaaf532fe151712925",
+                "expression": "min(/NCM-Backup-Monitor/ncm.alerts.24h,5m)>20",
+                "name": "NCM: 近 24 小时告警较多",
+                "priority": "WARNING",
+                "description": "由 zabbix_setup.py 创建；阈值可在触发器表达式中调整。"
+              }
+            ]
+          },
+          {
+            "uuid": "55c2c8091b0347238762794d70e2e5ee",
+            "name": "NCM: 归档文件数",
+            "type": "DEPENDENT",
+            "key": "ncm.archive.files",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.archive_files"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            }
+          },
+          {
+            "uuid": "abe1672656724234956c96bbd091379e",
+            "name": "NCM: 采集失败设备数",
+            "type": "DEPENDENT",
+            "key": "ncm.collection.bad",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.collection.bad"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            },
+            "triggers": [
+              {
+                "uuid": "ed9583e2d00841cfbc3b6662ca621613",
+                "expression": "last(/NCM-Backup-Monitor/ncm.collection.bad)>0",
+                "name": "NCM: 存在设备采集失败",
+                "priority": "HIGH",
+                "description": "由 zabbix_setup.py 创建；阈值可在触发器表达式中调整。"
+              }
+            ]
+          },
+          {
+            "uuid": "dc093e7a76b8496ead51fed6bcb33c97",
+            "name": "NCM: 采集正常设备数",
+            "type": "DEPENDENT",
+            "key": "ncm.collection.ok",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.collection.ok"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            }
+          },
+          {
+            "uuid": "041f19fffc7548999f74e6b52e1e96be",
+            "name": "NCM: 尚未采集设备数",
+            "type": "DEPENDENT",
+            "key": "ncm.collection.unknown",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.collection.unknown"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            }
+          },
+          {
+            "uuid": "514f6dbf9d5941319a788b0cc7f3bbe3",
+            "name": "NCM: 设备总数",
+            "type": "DEPENDENT",
+            "key": "ncm.devices",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.devices"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            }
+          },
+          {
+            "uuid": "edc96cc790e946a68a04c07c2e91fc6a",
+            "name": "NCM: Git 最新提交",
+            "type": "DEPENDENT",
+            "key": "ncm.git.head",
+            "history": "7d",
+            "value_type": "CHAR",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.git_head"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            }
+          },
+          {
+            "uuid": "86ebf38daa8b436dbaa6de9f43dd7d28",
+            "name": "NCM: 指标主项（JSON）",
+            "key": "ncm.metrics",
+            "history": "7d",
+            "value_type": "TEXT",
+            "description": "由 zabbix_ncm.py metrics 输出的完整指标，供 dependent items 用 JSONPath 拆分"
+          },
+          {
+            "uuid": "b0309925e23f47fa823a1df482dfbbe4",
+            "name": "NCM: Oxidized 服务可达",
+            "type": "DEPENDENT",
+            "key": "ncm.oxidized.up",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.oxidized_up"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            },
+            "triggers": [
+              {
+                "uuid": "a4b2474955da45508ffe5186ffdf1948",
+                "expression": "last(/NCM-Backup-Monitor/ncm.oxidized.up)=0",
+                "name": "NCM: Oxidized 采集服务不可达",
+                "priority": "DISASTER",
+                "description": "由 zabbix_setup.py 创建；阈值可在触发器表达式中调整。"
+              }
+            ]
+          },
+          {
+            "uuid": "5e7af7b5f2814695931033e720d1d8c7",
+            "name": "NCM: 管理程序可用性",
+            "key": "ncm.ping",
+            "history": "7d",
+            "trends": "90d",
+            "triggers": [
+              {
+                "uuid": "ea72298574db4c03a2a00d10ed2f2485",
+                "expression": "last(/NCM-Backup-Monitor/ncm.ping)=0",
+                "name": "NCM: 管理程序不可用",
+                "priority": "DISASTER",
+                "description": "由 zabbix_setup.py 创建；阈值可在触发器表达式中调整。"
+              }
+            ]
+          },
+          {
+            "uuid": "bea4abba55914fa09f1b1210481367cb",
+            "name": "NCM: 备份超期设备数",
+            "type": "DEPENDENT",
+            "key": "ncm.stale",
+            "history": "7d",
+            "trends": "90d",
+            "preprocessing": [
+              {
+                "type": "JSONPATH",
+                "parameters": [
+                  "$.stale"
+                ]
+              }
+            ],
+            "master_item": {
+              "key": "ncm.metrics"
+            },
+            "triggers": [
+              {
+                "uuid": "8555c8c0917148ae84b960f1b4fb077b",
+                "expression": "last(/NCM-Backup-Monitor/ncm.stale)>0",
+                "name": "NCM: 存在备份超期设备",
+                "priority": "AVERAGE",
+                "description": "由 zabbix_setup.py 创建；阈值可在触发器表达式中调整。"
+              }
+            ]
+          }
+        ],
+        "discovery_rules": [
+          {
+            "uuid": "a299db191c12492d88a724d6f92c6e8a",
+            "name": "NCM: 设备自动发现",
+            "key": "ncm.discovery",
+            "delay": "5m",
+            "item_prototypes": [
+              {
+                "uuid": "a2133b75974e44acb72e55ba6e54a280",
+                "name": "NCM: 设备 {#DEVNAME} 采集状态",
+                "key": "ncm.device.status[{#DEVNAME}]",
+                "history": "7d",
+                "trends": "90d",
+                "description": "0=未采集 1=正常 2=失败",
+                "valuemap": {
+                  "name": "NCM 采集状态"
+                },
+                "trigger_prototypes": [
+                  {
+                    "uuid": "067499fc111645148c48d0e0564ab267",
+                    "expression": "last(/NCM-Backup-Monitor/ncm.device.status[{#DEVNAME}])=2",
+                    "name": "NCM: 设备 {#DEVNAME} 采集失败",
+                    "priority": "HIGH",
+                    "description": "由 LLD 自动创建，设备被删除 7 天后自动消失。"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "valuemaps": [
+          {
+            "uuid": "595f3dce10004c49be632dda9ed31ba4",
+            "name": "NCM 采集状态",
+            "mappings": [
+              {
+                "value": "0",
+                "newvalue": "未采集"
+              },
+              {
+                "value": "1",
+                "newvalue": "正常"
+              },
+              {
+                "value": "2",
+                "newvalue": "失败"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

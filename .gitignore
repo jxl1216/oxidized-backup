@@ -1,0 +1,31 @@
+# ===== 现场运行数据 / 密钥：绝不入库 =====
+.env
+/app/.env
+/config/
+/data/
+/backup/
+ncm.db*
+configs.git/
+users.json
+roles.json
+groups.json
+device_groups.json
+system_config.json
+audit.jsonl
+syslog.jsonl
+*.bak
+
+# ===== 离线镜像与压缩包（体积大，走 Release / 本地离线包） =====
+/images/*.tar.gz
+/images/*.tar
+/images/*.tgz
+*.tar.gz
+*.tgz
+
+# ===== 编辑器 / 语言产物 =====
+__pycache__/
+*.py[cod]
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

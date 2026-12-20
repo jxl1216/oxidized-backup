@@ -1,0 +1,69 @@
+# NCM 网络设备配置自动备份平台
+# 版本：oxidized/oxidized:1.0.0 + ncm/oxidized-manager:1.2.4
+# 目录规范见 ${NCM_ROOT:-/opt/oxidized-backup}/docs/目录规范.md
+# 启动：cd <安装根>/app && docker compose up -d   （.env 由 install.sh 生成）
+# 说明：所有可配置项集中在同目录 .env；不要直接改本文件。
+services:
+  # ===== Oxidized 本体：采集设备配置、写 Git、Web 对比 =====
+  oxidized:
+    image: oxidized/oxidized:1.0.0
+    container_name: oxidized
+    restart: unless-stopped
+    labels:
+      ncm.component: "oxidized"
+      ncm.version: "1.0.0"
+    ports:
+      - "${OXIDIZED_PORT:-8888}:8888"
+    environment:
+      CONFIG_RELOAD_INTERVAL: 3600
+    volumes:
+      - ${NCM_ROOT:-/opt/oxidized-backup}/config:/home/oxidized/.config/oxidized
+      - ${NCM_ROOT:-/opt/oxidized-backup}/scripts:/opt/oxidized-scripts
+      - ${NCM_ROOT:-/opt/oxidized-backup}/data/archive:/srv/config-archive
+      # libgit2/git 以 root 读 30000 属主的 Git 仓库时需要 safe.directory
+      - ./.gitconfig-root:/root/.gitconfig:ro
+
+  # ===== 管理页面：清单 / 对比 / 归档 / 导入 / 报表 / 监控 / AI / 系统配置 =====
+  manager:
+    build:
+      context: .
+      args:
+        APP_VERSION: "${MANAGER_VERSION:-1.2.4}"
+    image: ncm/oxidized-manager:${MANAGER_VERSION:-1.2.4}
+    container_name: oxidized-manager
+    restart: unless-stopped
+    labels:
+      ncm.component: "oxidized-manager"
+      ncm.version: "${MANAGER_VERSION:-1.2.4}"
+    user: "30000:30000"
+    ports:
+      - "${MANAGER_PORT:-8080}:8080"
+    environment:
+      MANAGER_USER: "${MANAGER_USER:-admin}"
+      MANAGER_PASS: "${MANAGER_PASS:-Admin@123}"
+      MANAGER_SECRET: "${MANAGER_SECRET:-replace_with_random_string}"
+      MANAGER_VERSION: "${MANAGER_VERSION:-1.2.4}"
+      OXIDIZED_URL: "http://oxidized:8888"
+      OX_CONFIG_DIR: "/data/oxidized-config"
+      OX_ARCHIVE_DIR: "/data/config-archive"
+      NCM_ROOT: "${NCM_ROOT:-/opt/oxidized-backup}"
+      NCM_PUBLIC_HOST: "${NCM_PUBLIC_HOST:-}"
+      NCM_MONITOR_DIR: "${NCM_ROOT:-/opt/oxidized-backup}/monitor"
+      NCM_DOCS_DIR: "${NCM_ROOT:-/opt/oxidized-backup}/docs"
+    volumes:
+      - ${NCM_ROOT:-/opt/oxidized-backup}/config:/data/oxidized-config
+      - ${NCM_ROOT:-/opt/oxidized-backup}/data/archive:/data/config-archive
+      # 源码挂载：替换宿主机文件后 restart 即生效，无需重新 build
+      - ./app.py:/app/app.py:ro
+      - ./ncm_ext.py:/app/ncm_ext.py:ro
+      - ./ncm_ext2.py:/app/ncm_ext2.py:ro
+      - ./ncm_ext3.py:/app/ncm_ext3.py:ro
+      - ./templates:/app/templates:ro
+      # Zabbix 配置页下载：把监控脚本与文档只读挂进容器
+      - ${NCM_ROOT:-/opt/oxidized-backup}/monitor:${NCM_ROOT:-/opt/oxidized-backup}/monitor:ro
+      - ${NCM_ROOT:-/opt/oxidized-backup}/docs:${NCM_ROOT:-/opt/oxidized-backup}/docs:ro
+    # 容器内访问宿主机 Zabbix 前端 API（模板实时导出 / 状态查询）
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - oxidized
