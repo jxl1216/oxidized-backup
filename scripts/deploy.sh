@@ -18,6 +18,9 @@
 #   --purge         uninstall 时连同数据目录一起删除
 #   --admin-pass P  首次安装时指定 admin 初始密码（默认 Admin@123）
 #
+# 端口可选项: Oxidized Web 8888 默认不暴露到宿主机；在 app/.env 里设置
+#             OXIDIZED_WEB_PORT=8888（或自定义端口）后执行 install 即自动叠加 override 文件。
+#
 # 示例:
 #   ./install.sh                                  # 用离线包全新安装
 #   ./deploy.sh install --root /data/oxidized-backup --admin-pass 'My@Pass123'
@@ -72,7 +75,12 @@ elif command -v docker-compose >/dev/null 2>&1; then DC="docker-compose"
 else DC="docker compose"; fi
 
 # ---------- 基础函数 ----------
-compose() { (cd "$COMPOSE_DIR" && ${DC} "$@"); }
+# 默认只加载主 compose；.env 里设置 OXIDIZED_WEB_PORT 后才叠加端口暴露的 override 文件
+compose() {
+  local files=(-f docker-compose.yml)
+  [[ -n "${OXIDIZED_WEB_PORT:-}" ]] && files+=(-f docker-compose.web.yml)
+  (cd "$COMPOSE_DIR" && ${DC} "${files[@]}" "$@")
+}
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "缺少命令: $1"; }
 
 preflight() {
@@ -81,7 +89,9 @@ preflight() {
   need_cmd docker
   docker info >/dev/null 2>&1 || die "Docker 守护进程不可用：systemctl start docker"
   need_cmd tar; need_cmd curl
-  for p in "${MANAGER_PORT:-8080}" "${OXIDIZED_PORT:-8888}"; do
+  local ports=("${MANAGER_PORT:-8080}")
+  [[ -n "${OXIDIZED_WEB_PORT:-}" ]] && ports+=("${OXIDIZED_WEB_PORT}")
+  for p in "${ports[@]}"; do
     if command -v ss >/dev/null 2>&1; then used="$(ss -lnt 2>/dev/null | awk -v p=":$p" '$4 ~ p"$" {print}')"
     elif command -v netstat >/dev/null 2>&1; then used="$(netstat -lnt 2>/dev/null | awk -v p=":$p" '$4 ~ p"$" {print}')"
     else used=""; fi
@@ -176,7 +186,9 @@ MANAGER_USER=${MANAGER_USER:-admin}
 MANAGER_PASS=$pass
 MANAGER_SECRET=$secret
 MANAGER_PORT=${MANAGER_PORT:-8080}
-OXIDIZED_PORT=${OXIDIZED_PORT:-8888}
+# 默认不对外暴露 Oxidized Web（管理端经 compose 内网 http://oxidized:8888 访问）。
+# 需要直接访问 Oxidized Web 时取消下行注释，可改成任意未被占用的宿主端口：
+# OXIDIZED_WEB_PORT=8888
 # 对外可达地址（Zabbix 宏 {\$NCM.URL} / 一键启用脚本用），多网卡时可手工改
 NCM_PUBLIC_HOST=${NCM_PUBLIC_HOST:-$ip:${MANAGER_PORT:-8080}}
 EOF
@@ -201,10 +213,15 @@ compose_up() {
 
 health() {
   log "健康检查..."
-  local i=0 mport="${MANAGER_PORT:-8080}" oport="${OXIDIZED_PORT:-8888}" mc oc
+  local i=0 mport="${MANAGER_PORT:-8080}" oport="${OXIDIZED_WEB_PORT:-}" mc oc
   for i in $(seq 1 30); do
     mc="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:$mport/login" || echo 000)"
-    oc="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:$oport/" || echo 000)"
+    if [[ -n "$oport" ]]; then
+      oc="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "http://127.0.0.1:$oport/" || echo 000)"
+    else
+      # 未暴露宿主端口时，从管理容器内经 compose 内网探测 Oxidized Web
+      oc="$(docker exec oxidized-manager curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://oxidized:8888/ 2>/dev/null || echo 000)"
+    fi
     [[ "$mc" == 200 && ( "$oc" == 200 || "$oc" == 302 ) ]] && break
     sleep 2
   done
@@ -212,7 +229,8 @@ health() {
   [[ "$mc" == 200 ]] || die "管理页面未就绪 (HTTP $mc)，查看日志: docker logs oxidized-manager"
   [[ "$oc" == 200 || "$oc" == 302 ]] || die "Oxidized 未就绪 (HTTP $oc)，查看日志: docker logs oxidized"
   ok "管理页面 http://$(hostname -I 2>/dev/null | awk '{print $1}' || echo 127.0.0.1):$mport  (HTTP $mc)"
-  ok "Oxidized  http://127.0.0.1:$oport  (HTTP $oc)"
+  if [[ -n "$oport" ]]; then ok "Oxidized Web http://127.0.0.1:$oport  (HTTP $oc)"
+  else ok "Oxidized 内网 8888 可达 (HTTP $oc)，宿主端口默认未暴露"; fi
 }
 
 do_install() {
@@ -223,14 +241,16 @@ do_install() {
   install_zabbix_agent
   compose_up
   health
+  local oxline="默认不暴露宿主端口；如需访问，在 .env 设置 OXIDIZED_WEB_PORT 后执行 deploy.sh install"
+  [[ -n "${OXIDIZED_WEB_PORT:-}" ]] && oxline="http://<本机IP>:${OXIDIZED_WEB_PORT}（自定义暴露端口）"
   cat <<EOF
 
 ----------------------------------------------------------------------
  部署完成  v${PLATFORM_VERSION}
  安装根   : ${ROOT}
  管理页面 : http://<本机IP>:${MANAGER_PORT:-8080}   初始账号 ${MANAGER_USER:-admin} / ${MANAGER_PASS:-Admin@123}
- Oxidized : http://<本机IP>:${OXIDIZED_PORT:-8888}
- 配置文件 : ${ENV_FILE}  （改端口/密码后执行 deploy.sh restart）
+ Oxidized : ${oxline}
+ 配置文件 : ${ENV_FILE}  （改端口/密码后执行 deploy.sh install）
  运维命令 : ${ROOT}/scripts/deploy.sh status|backup|restore|upgrade|uninstall
  教程     : ${ROOT}/docs/DEPLOY.md
  提醒     : 首次登录请立刻修改 admin 密码，并填写 config/config 里的设备账号组密码

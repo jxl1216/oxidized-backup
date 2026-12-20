@@ -9,7 +9,7 @@
 ## 1. 架构总览
 
 ```
-浏览器 ──► :8080  oxidized-manager (Flask + SQLite)  ──► :8888 oxidized (Ruby)
+浏览器 ──► :8080  oxidized-manager (Flask + SQLite)  ──► oxidized:8888（compose 内网）
                     │  设备清单/分组/对比/归档/系统配置          │  采集/写 Git/Web
                     │  告警通知/AI 分析/审计/Zabbix 指标         │
                     └──────── 共享挂载 ────────────────────────┘
@@ -24,7 +24,7 @@ Zabbix Server ──模板 NCM-Backup-Monitor──► 监控项 / 自动发现 
 
 | 组件 | 版本 | 端口 | 说明 |
 |---|---|---|---|
-| oxidized | `oxidized/oxidized:1.0.0` | 8888 | 采集、Git 输出、oxidized-web 0.19.0 |
+| oxidized | `oxidized/oxidized:1.0.0` | 容器内 8888（默认不暴露宿主端口） | 采集、Git 输出、oxidized-web 0.19.0 |
 | manager | `ncm/oxidized-manager:1.1.0` | 8080 | 管理页面；Python 3.12-slim + Flask 3.0.3 + ldap3 2.9.1 |
 | SQLite | 3.46（Python 内置） | — | `/opt/oxidized-backup/config/ncm.db`，WAL 模式 |
 | Zabbix | 8.0.0 | 80 / 10050 / 10051 | 本机已装，模板已关联到 `Zabbix server` 主机 |
@@ -45,7 +45,7 @@ v1.2.4 目录规整后统一到 `/opt/oxidized-backup/`，按「代码 / 配置 
 | `/opt/oxidized-backup/backup/` | `deploy.sh backup` 输出与 `history/` 历史 .bak |
 | `/etc/zabbix/zabbix_agentd.d/ncm_backup.conf` | Zabbix UserParameter 定义 |
 
-所有可配置项集中在 `app/.env`（`NCM_ROOT`、`MANAGER_PORT`、`OXIDIZED_PORT`、`MANAGER_PASS`、`MANAGER_SECRET`、`MANAGER_VERSION`），由 `deploy.sh` 生成；`docker-compose.yml` 的宿主机挂载一律写成 `${NCM_ROOT}/...`，因此可把整套系统安装到其它目录。
+所有可配置项集中在 `app/.env`（`NCM_ROOT`、`MANAGER_PORT`、`MANAGER_PASS`、`MANAGER_SECRET`、`MANAGER_VERSION`、`NCM_PUBLIC_HOST`，以及可选的 `OXIDIZED_WEB_PORT`），由 `deploy.sh` 生成；`docker-compose.yml` 的宿主机挂载一律写成 `${NCM_ROOT}/...`，因此可把整套系统安装到其它目录。
 
 ---
 
@@ -54,7 +54,7 @@ v1.2.4 目录规整后统一到 `/opt/oxidized-backup/`，按「代码 / 配置 
 ### 2.1 前置条件
 
 - root 权限；Docker 29+ / Compose v2（`docker compose version`）
-- 8080、8888 未占用；关闭或放行 firewalld
+- 8080 未占用（Oxidized Web 8888 默认不暴露，无需放行）；关闭或放行 firewalld
 - **不需要外网**：源码、文档、两个 Docker 镜像都在离线包内
 - 目标机磁盘：镜像解压后约 1.5~2 GB（`docker images` 两个镜像合计 942 MB）
 
@@ -77,7 +77,7 @@ cd oxidized-backup-offline-1.2.4
 部署完成  v1.2.4
 安装根   : /opt/oxidized-backup
 管理页面 : http://<本机IP>:8080   初始账号 admin / Admin@123
-Oxidized : http://<本机IP>:8888
+Oxidized : 默认不暴露宿主端口；如需访问，在 .env 设置 OXIDIZED_WEB_PORT 后执行 deploy.sh install
 ```
 
 常用可选参数：
@@ -100,7 +100,7 @@ Oxidized : http://<本机IP>:8888
 | gen_env | 生成 `app/.env`（600），含 `openssl rand -hex 24` 随机 `MANAGER_SECRET` | 已有则不重建 |
 | zabbix agent | 复制 `monitor/ncm_backup.conf` 到 `/etc/zabbix/zabbix_agentd.d/` 并重启 Agent | 幂等 |
 | compose up | `docker compose up -d --no-build`，使用离线镜像，不触发联网构建 | — |
-| health | 轮询 `:8080/login`=200、`:8888`=200/302，最多 60 秒 | 只读 |
+| health | 轮询 `:8080/login`=200、Oxidized `http://oxidized:8888`=200/302（从管理容器内探测；若已暴露则直接测宿主端口），最多 60 秒 | 只读 |
 
 容器内路径固定不随安装根变化：`config/config` 里的
 `hooks.keep_last5.cmd: /opt/oxidized-scripts/rotate_last5.rb` 是**容器内路径**，不要改成宿主机路径。
@@ -111,7 +111,10 @@ Oxidized : http://<本机IP>:8888
 2. 编辑 `/opt/oxidized-backup/config/config` 的 `groups:`，把 `<设备只读账号>` / `<设备密码>`
    占位符换成真实设备登录口令（离线包内不含任何现场口令）。
 3. 在「设备清单」页用 Excel/CSV 导入设备，或手工新增；`router.db` 由页面维护，不要手改。
-4. 如需改端口/口令：编辑 `app/.env` 后执行 `deploy.sh restart`。
+4. 如需改端口/口令：编辑 `app/.env` 后执行 `deploy.sh install`（幂等，会重建容器）；
+   默认只发布管理页面，**Oxidized Web 8888 不暴露**。需要直接访问 Oxidized Web 时，在 `.env` 加一行
+   `OXIDIZED_WEB_PORT=8888`（可换任意空闲宿主端口）再执行 `deploy.sh install`，`deploy.sh` 会自动叠加
+   `docker-compose.web.yml`；删除该行并再次 `install` 即恢复不暴露。
 5. 可选：系统配置里启用通知、AI 分析、Zabbix 监控、Syslog、FTP 异地备份。
 
 ### 2.5 运维命令速查
@@ -120,7 +123,7 @@ Oxidized : http://<本机IP>:8888
 cd /opt/oxidized-backup
 scripts/deploy.sh status                  # 容器状态
 scripts/deploy.sh check                   # 健康检查
-scripts/deploy.sh restart                 # 改配置后重启（数据不动）
+scripts/deploy.sh restart                 # 只改源码后重启（数据不动）；改 .env 请用 install
 scripts/deploy.sh upgrade                 # 只更新代码并重启
 scripts/deploy.sh backup                  # 一致性备份到 backup/<时间戳>/，含 MANIFEST.txt + sha256
 scripts/deploy.sh restore backup/<时间戳> # 从备份恢复（恢复前自动再做一次安全备份）
@@ -159,7 +162,7 @@ Zabbix Agent 的 UserParameter 也会按 `--root` 值自动改写。
 访问地址：
 
 - 管理页面 <http://<本机IP>:8080>（默认 admin / 你设置的密码）
-- Oxidized Web <http://<本机IP>:8888>
+- Oxidized Web：默认不暴露；按需在 `.env` 设置 `OXIDIZED_WEB_PORT` 后访问 <http://<本机IP>:8888>
 - Zabbix 前端 <http://<本机IP>/>（若目标机装有 Zabbix）
 
 ---
@@ -383,7 +386,7 @@ curl -c /tmp/ck -X POST http://127.0.0.1:8080/api/login \
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| 8888 端口 `Connection reset by peer` | 1.0.0 的 oxidized-web 默认监听 127.0.0.1 | `config` 里改用 `extensions.oxidized-web.listen: 0.0.0.0` |
+| 8888 端口 `Connection reset by peer`（仅在暴露 Oxidized Web 时） | 1.0.0 的 oxidized-web 默认监听 127.0.0.1 | `config` 里改用 `extensions.oxidized-web.listen: 0.0.0.0` |
 | 归档钩子不生效 | oxidized 镜像内无 Python | 已改 `rotate_last5.rb`；`config` 的 `hooks.keep_last5.cmd` 指向 `.rb` |
 | libgit2 报 "not owned by current user" | 容器以 root 读 30000 属主仓库 | 保留 `.gitconfig-root` 挂载（`[safe] directory = *`）；不要改成 `user: 30000:30000`，会破坏 runsv |
 | 镜像构建 `sqv ... Not live until` | 主机时钟未同步，镜像签名被判"来自未来" | Dockerfile 已用单 `trixie main` + trusted=yes；根治用 `chronyc makestep` |
@@ -1020,7 +1023,7 @@ v1.2.2 已建好的**统一资产选择器弹窗**中。
 - 全项目文本中的宿主机路径统一为 `/opt/oxidized-backup/...`，
   `/etc/zabbix/zabbix_agentd.d/ncm_backup.conf` 同步更新并重启 Agent；
   迁移前在 `/tmp/reorg-rollback/ncm-before-reorg.tgz` 留了源码+配置回滚包。
-- `docker-compose.yml` 参数化：镜像版本、端口、管理员口令、会话密钥、安装根全部走
+- `docker-compose.yml` 参数化：镜像版本、端口、管理员口令、会话密钥、安装根、可选的 Oxidized Web 暴露端口全部走
   `app/.env`；compose 里不再出现硬编码宿主机绝对路径。
 - 新增 `/opt/oxidized-backup/scripts/deploy.sh` 作为唯一运维入口，覆盖安装/升级/备份/恢复/卸载。
 
@@ -1048,9 +1051,29 @@ oxidized-backup-offline-1.2.4/
 ### 17.4 验证结论
 
 - 当前机按新目录 `docker compose down && up -d` 重建后，两容器 Up，
-  `:8080/login`=200、`:8888`=302，`/api/devices` 返回 2 台原有设备，
+  `:8080/login`=200、compose 内网 `http://oxidized:8888`=302（宿主 8888 未暴露），`/api/devices` 返回 2 台原有设备，
   `/api/system/storage` 显示 5 类 JSON 均已入 DB，数据零丢失。
 - `deploy.sh install --no-images` 幂等重装通过；`status` / `check` / `backup`
   子命令通过，备份生成 `config.tgz` + `data.tgz` + `app.tgz` + `MANIFEST.txt`（含 sha256）。
 - `deploy.sh` 的 `docker compose config` 解析通过，所有 `${NCM_ROOT}` 挂载指向
   `/opt/oxidized-backup/...`，容器内目标路径保持不变。
+
+
+### 17.5 端口策略与 Oxidized Web 可选项
+
+默认**只发布管理页面 8080**；Oxidized Web 的 8888 不映射到宿主机，仅在 compose 内网可达，
+管理端通过 `OXIDIZED_URL=http://oxidized:8888` 调用其 REST/对比接口，功能完全不受影响。
+这样减少一个对外暴露面，也避免 8888 与其它服务冲突。
+
+需要直接打开 oxidized-web 时：
+
+```bash
+vi /opt/oxidized-backup/app/.env
+OXIDIZED_WEB_PORT=8888        # 可改成任意空闲宿主端口，如 8889
+/opt/oxidized-backup/scripts/deploy.sh install     # 幂等，自动叠加 docker-compose.web.yml
+```
+
+`deploy.sh` 的 `compose()` 在检测到 `OXIDIZED_WEB_PORT` 非空时自动追加
+`-f docker-compose.web.yml`（该文件只声明 oxidized 的 ports）；未设置时只加载主 compose。
+`preflight` 只检查实际会发布的端口，`health` 在端口未暴露时从管理容器内探测
+`http://oxidized:8888`，暴露后则直接探测宿主端口。删除该行再执行一次 `install` 即恢复默认。

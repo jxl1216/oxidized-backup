@@ -1,0 +1,8 @@
+# 可选覆盖文件：仅当需要把 Oxidized Web 暴露到宿主机时使用。
+# 用法：在 app/.env 里设置 OXIDIZED_WEB_PORT=8888（或任意自定义宿主端口），
+#       然后执行 /opt/oxidized-backup/scripts/deploy.sh install（幂等，会自动带上本文件）。
+# deploy.sh 未检测到 OXIDIZED_WEB_PORT 时不会加载本文件，8888 保持不暴露。
+services:
+  oxidized:
+    ports:
+      - "${OXIDIZED_WEB_PORT:-8888}:8888"

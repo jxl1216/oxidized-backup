@@ -5,7 +5,8 @@
 
 ## 获取镜像
 
-1. 已有完整离线部署包 `oxidized-backup-offline-1.2.4.tar.gz` 时，把其中 `images/` 下的
+1. 从 [Releases 的 v1.2.4 附件](../../releases/tag/v1.2.4) 下载完整离线部署包
+   `oxidized-backup-offline-1.2.4.tar.gz`（203 MB，含两个镜像），解压后把其中 `images/` 下的
    两个文件拷到本目录；
 2. 或在已部署的机器上重新导出：
 

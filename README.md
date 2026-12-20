@@ -6,7 +6,7 @@
 - 采集端：`oxidized/oxidized:1.0.0`（Ruby，Git 版本库输出）
 - 管理端：`ncm/oxidized-manager:1.2.4`（Python 3.12-slim + Flask 3.0.3 + ldap3 2.9.1 + SQLite）
 - 统一安装根：`/opt/oxidized-backup/`
-- 端口：管理页面 `8080`，Oxidized Web `8888`
+- 端口：管理页面 `8080` 是**默认唯一的对外端口**；Oxidized Web 容器内 `8888` 默认不暴露，管理端经 compose 内网访问
 
 ## 功能概览
 
@@ -29,14 +29,15 @@
 或让目标机具备拉取镜像的网络条件：
 
 ```bash
-# 方式 A：已有完整离线部署包 → 把 images/*.docker.tar.gz 拷进本目录的 images/
+# 方式 A（推荐）：从 Releases 的 v1.2.4 附件下载完整离线部署包
+#   oxidized-backup-offline-1.2.4.tar.gz，解压后把 images/*.docker.tar.gz 拷进本目录 images/
 # 方式 B：在已部署机器上重新导出
 docker save ncm/oxidized-manager:1.2.4 | gzip -1 > images/ncm-oxidized-manager-1.2.4.docker.tar.gz
 docker save oxidized/oxidized:1.0.0  | gzip -1 > images/oxidized-1.0.0.docker.tar.gz
 # 方式 C：目标机能联网时先拉取两个镜像，安装时加 --no-images
 ```
 
-镜像清单与校验值见 [Releases](../../releases) 的 v1.2.4 说明。
+镜像清单与校验值见 [Releases](../../releases) 的 v1.2.4 说明与 [images/README.md](images/README.md)。
 
 ### 2. 一键安装（目标机 root）
 
@@ -62,7 +63,21 @@ cd oxidized-backup
 2. 编辑 `/opt/oxidized-backup/config/config` 的 `groups:`，把 `<设备只读账号>` / `<设备密码>`
    占位符换成真实设备登录口令；
 3. 在「设备清单」页导入 Excel/CSV 设备清单（`router.db` 由页面维护，不要手改）；
-4. 需要改端口/口令时编辑 `app/.env` 后执行 `scripts/deploy.sh restart`。
+4. 需要改端口/口令时编辑 `app/.env` 后执行 `scripts/deploy.sh install`（幂等，会重建容器）。
+
+### 4. 可选：暴露 Oxidized Web
+
+默认 8888 不映射到宿主机，减少对外暴露面，且不影响管理端的对比/采集接口
+（管理端始终经 compose 内网 `http://oxidized:8888` 访问）。如需直接打开 oxidized-web：
+
+```bash
+# 在 app/.env 增加一行（端口可自定义，如 8889）
+OXIDIZED_WEB_PORT=8888
+/opt/oxidized-backup/scripts/deploy.sh install
+```
+
+`deploy.sh` 会自动叠加 `app/docker-compose.web.yml`（只声明 oxidized 的 ports）；
+删除该行再执行一次 `install` 即恢复不暴露。详见 [docs/DEPLOY.md 第 17.5 节](docs/DEPLOY.md)。
 
 ## 目录结构
 
@@ -83,7 +98,7 @@ cd oxidized-backup
 | 仓库路径 | 安装后位置 | 说明 |
 |---|---|---|
 | `install.sh`, `scripts/` | 安装根 `scripts/` | 一键部署与运维入口 |
-| `app/` | 安装根 `app/` | 源码只读挂载进容器 |
+| `app/` | 安装根 `app/` | 源码只读挂载进容器；`docker-compose.web.yml` 为可选端口覆盖 |
 | `docs/`, `monitor/` | 同名目录 | 文档与监控脚本 |
 | `templates/config/` | 安装根 `config/` | **仅在文件缺失时**放置纯净模板，绝不覆盖现有数据 |
 | `images/` | 不复制 | `docker load -i` 加载后即完成使命 |
@@ -110,7 +125,8 @@ scripts/deploy.sh status|check|restart|upgrade|backup|restore <目录>|uninstall
 - `app/.env` 由 `deploy.sh` 生成，权限 600，内含随机 `MANAGER_SECRET` 与初始口令；
 - `config/` 与 `data/` 属主 `30000:30000`，两个容器 UID 一致；
 - 默认 `Admin@123` 是弱口令，仅用于首次登录，务必立即修改；
-- `NCM_PUBLIC_HOST` 可配置对外可达地址，用于 Zabbix 宏 `{$NCM.URL}` 与一键启用脚本。
+- `NCM_PUBLIC_HOST` 可配置对外可达地址，用于 Zabbix 宏 `{$NCM.URL}` 与一键启用脚本；
+- 默认只发布管理页面 8080，Oxidized Web 8888 不暴露，按需用 `OXIDIZED_WEB_PORT` 开启。
 
 ## 版本
 
